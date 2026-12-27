@@ -16,11 +16,13 @@ namespace HPEngine
     /// Between two of them the runtime is told not to collect (a no-GC region with room for three times EveryBytes): it sets its
     /// budget by what the last collection left alive, next to nothing here, and within minutes collected 3 times a second by itself.
     /// More than the room, or no room: the runtime collects as always.
+    /// OFF SINCE 1.5.4 (DECISIONS 2026-12-27): generation 1 only, every EveryBytes, puts off the full collections the runtime would
+    /// take. Where a level allocates much (Adv11aCorridor, ~200 MB/s) the old heap grew to 11.5 GB on a Deck.
     /// </summary>
     static class PlayCollect
     {
-        // HPENGINE_TEST_COLLECT=<MB> (a test hook, inert unset): another amount; 0: the runtime collects when it wants (a before / after)
-        public const long DefaultEveryMb = 32;
+        // HPENGINE_TEST_COLLECT=<MB> (a test hook): on, with this amount. Unset or 0: the runtime collects when it wants
+        public const long DefaultEveryMb = 0;
         static readonly long EveryBytes = (long.TryParse(Environment.GetEnvironmentVariable("HPENGINE_TEST_COLLECT"), NumberStyles.Integer, CultureInfo.InvariantCulture, out long mb) ? mb : DefaultEveryMb) << 20;
 
         // The first collections after a load come at a quarter of the amount: what the level fills for the first time in play (caches,

@@ -86,10 +86,12 @@ static class Program
         return res;
     }
 
-    // The engine's own collections (PlayCollect; DECISIONS 2026-12-26).
+    // The engine's own collections (PlayCollect; DECISIONS 2026-12-26): off unless the test hook asks for them (2026-12-27).
     static void Collections()
     {
         const long E = 32;
+        Check("collect: off by default", PlayCollect.DefaultEveryMb == 0);
+        Environment.SetEnvironmentVariable("HPENGINE_TEST_COLLECT", "32");   // read once, at the first use of the class below
         Check("collect: not before the amount", !PlayCollect.Due(E - 1, E, true, 100, 1));
         Check("collect: at the amount only while Core is idle and the next frame is further away than it takes",
             PlayCollect.Due(E, E, true, 3, 3) && !PlayCollect.Due(E, E, true, 2.9, 3) && !PlayCollect.Due(E, E, false, 100, 3));

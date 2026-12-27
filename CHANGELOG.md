@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.4 — 2026-12-27
+
+Fixed:
+
+- Philosopher's Stone and Chamber of Secrets: 1.5.3 could use far too much memory in some places, up to 11.5 GB in the corridor
+  to the Chamber of Secrets on a Steam Deck, with heavy stutter there. The new memory clean-up of 1.5.3 (#21) is
+  switched off again; the rest of 1.5.3 stays.
+
 ## 1.5.3 — 2026-12-27
 
 Fixed:
