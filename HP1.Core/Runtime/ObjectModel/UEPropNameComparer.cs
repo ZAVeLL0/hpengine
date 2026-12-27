@@ -54,9 +54,16 @@ namespace HP1.UEScript
             Memo m = _memo[slot];
             if (m is not null && ReferenceEquals(m.S, s)) return m.H;
             int h = Compute(s);
-            _memo[slot] = new Memo(s, h);
+            if (Lasting(s)) _memo[slot] = new Memo(s, h);
             return h;
         }
+
+        // A MEMO KEYED BY A STRING'S REFERENCE KEEPS ONLY STRINGS THAT OUTLIVED A COLLECTION (allocation only). A string built
+        // per call ("scope:section.key") is asked about once: memoised, it and its record hung on the table, an old object,
+        // until another string took the slot - half of what a collection in play had to copy, and the table's cards with it
+        // (DECISIONS 2026-12-26 "The engine takes its own collections"). A literal answers int.MaxValue; a name read from a
+        // package is past generation 0 from the first collection after the load.
+        internal static bool Lasting(string s) => GC.GetGeneration(s) > 0;
 
         internal static int Compute(string s)
         {

@@ -51,11 +51,13 @@ namespace HPEngine
         public int Group = RenderRules.Actors;
         public bool AlphaTest;  // mask alpha test (RenderRules.AlphaTest): Masked, Masked+Modulated, mover batch by BSP flags
         public bool NoSmooth;   // actor PF_NoSmooth (bNoSmooth): point sampling (ActorSnapshot.NoSmooth)   // frame group (RenderRules: actor ActorGroup, mover/decal WorldGroup)
-        public readonly List<Vertex> Vertices = new();
+        public readonly List<Vertex> Vertices;
         // Actor mesh: per vertex the frame point WITHOUT the two-sided depth bias (MakeVertex's p): the mesh face clip
         // (SdlMeshClip) runs on it, as the original clips the frame point and leaves the biased RZ to the kept vertices.
-        public readonly List<UEVector> Points = new();
-        public readonly List<uint> Indices = new();
+        public readonly List<UEVector> Points;
+        public readonly List<uint> Indices;
+        // from: a batch no longer drawn, whose lists (already grown) this one takes over; null: lists of its own
+        public ActorDraw(ActorDraw from = null) { Vertices = from?.Vertices ?? new(); Points = from?.Points ?? new(); Indices = from?.Indices ?? new(); }
     }
 
     public sealed class ActorStats
@@ -138,11 +140,11 @@ namespace HPEngine
             _viewLit = _core?.ViewLit ?? false;
             _jobs.Clear();
             long tprep = System.Diagnostics.Stopwatch.GetTimestamp();
-            if (_ordered.Count > 0) { Draws.RemoveAll(_ordered.Contains); _ordered.Clear(); }   // last tick's ordered runs
+            if (_ordered.Count > 0) { Draws.RemoveAll(_ordered.Contains); foreach (var d in _ordered) Spare(d); _ordered.Clear(); }   // last tick's ordered runs
             // Batches are per actor (actors come and go): the ones last frame did not fill are dropped.
             _stale.Clear();
             foreach (var kv in _byKey) if (kv.Value.Indices.Count == 0) _stale.Add(kv.Key);
-            foreach (var k in _stale) _byKey.Remove(k);
+            foreach (var k in _stale) if (_byKey.Remove(k, out var gone)) Spare(gone);
             if (_stale.Count > 0) Draws.RemoveAll(d => d.Indices.Count == 0);
             foreach (var d in Draws) { d.Vertices.Clear(); d.Points.Clear(); d.Indices.Clear(); d.LogOwner = null; }
             Stats = new ActorStats();
@@ -585,17 +587,22 @@ namespace HPEngine
         // frameView: the one frame this batch is drawn in (WorldFrame.Views index, −1 = master, AnyView = every pass).
         ActorDraw NewDraw(int actorId, string tex, ActorBlend blend, bool unlit, bool twoSided, bool opacityMasked, int group, bool noSmooth, bool alphaTest, int frameView)
         {
-            var d = new ActorDraw { ActorId = actorId, Texture = tex, Blend = blend, Unlit = unlit, TwoSided = twoSided, OpacityMasked = opacityMasked, Lod = TexLod.MeshSkin, Group = group, NoSmooth = noSmooth, AlphaTest = alphaTest, FrameView = frameView };
+            var d = new ActorDraw(TakeSpare()) { ActorId = actorId, Texture = tex, Blend = blend, Unlit = unlit, TwoSided = twoSided, OpacityMasked = opacityMasked, Lod = TexLod.MeshSkin, Group = group, NoSmooth = noSmooth, AlphaTest = alphaTest, FrameView = frameView };
             Draws.Add(d); _ordered.Add(d);
             return d;
         }
+        // Dropped batches, whose lists the next new batches fill again: grown anew for each actor that came into view, they were
+        // the largest class of what a collection in play had to copy on HP2 (DECISIONS 2026-12-26). Allocation only.
+        readonly Stack<ActorDraw> _spare = new();
+        void Spare(ActorDraw d) { d.Vertices.Clear(); d.Points.Clear(); d.Indices.Clear(); _spare.Push(d); }
+        ActorDraw TakeSpare() => _spare.TryPop(out var d) ? d : null;
         readonly HashSet<ActorDraw> _ordered = new();
         readonly List<(int, string, ActorBlend, bool, bool, bool, int, bool, bool, int)> _stale = new();
 
         ActorDraw DrawFor(int actorId, string tex, ActorBlend blend, bool unlit, bool twoSided, bool opacityMasked, int group, bool noSmooth, bool alphaTest, int frameView)
         {
             var key = (actorId, tex, blend, unlit, twoSided, opacityMasked, group, noSmooth, alphaTest, frameView);
-            if (!_byKey.TryGetValue(key, out var d)) { d = new ActorDraw { ActorId = actorId, Texture = tex, Blend = blend, Unlit = unlit, TwoSided = twoSided, OpacityMasked = opacityMasked, Lod = TexLod.MeshSkin, Group = group, NoSmooth = noSmooth, AlphaTest = alphaTest, FrameView = frameView }; _byKey[key] = d; Draws.Add(d); }
+            if (!_byKey.TryGetValue(key, out var d)) { d = new ActorDraw(TakeSpare()) { ActorId = actorId, Texture = tex, Blend = blend, Unlit = unlit, TwoSided = twoSided, OpacityMasked = opacityMasked, Lod = TexLod.MeshSkin, Group = group, NoSmooth = noSmooth, AlphaTest = alphaTest, FrameView = frameView }; _byKey[key] = d; Draws.Add(d); }
             return d;
         }
 

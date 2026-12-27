@@ -1219,7 +1219,7 @@ public sealed partial class MainWindow : Window
                     _running = false;
                     if (_discLanguages.Count > 0) { _step = -1; Refresh(); _ = AskLanguage(); return; }   // ERROR choose_language: ask, run again
                     if (p.ExitCode != 0 && (_hp3Tab ? _hp3Error : _hp2Tab ? _hp2Error : _error) == null)
-                        SetupError($"The setup stopped unexpectedly (code {p.ExitCode})." + (odd.Count > 0 ? " Its output: " + string.Join(" | ", odd.TakeLast(3)) : ""));
+                        SetupError(Tr.F("The setup stopped unexpectedly (code %@).", p.ExitCode.ToString()) + (odd.Count > 0 ? " Its output: " + string.Join(" | ", odd.TakeLast(3)) : ""));
                     if (_hp2Tab) Hp2Scan();
                     Refresh();
                 });

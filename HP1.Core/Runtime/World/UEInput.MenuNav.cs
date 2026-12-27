@@ -51,7 +51,8 @@
 // SetSelected highlights it as the mouse would; past the visible rows the list scrolls by VertSB.Scroll(+-1) (the call
 // MouseMove makes when the mouse leaves the list). A clicks (LeftMouse -> LMouseUp -> ExecuteItem: SetValue + CloseUp);
 // B closes it through UWindowComboList.CloseUp (Owner.CloseUp, the path a focus change takes) without a value change and
-// is not sent as Escape. When a list opens, the cursor goes onto the item of the combo's current value.
+// is not sent as Escape. When the pad opened the list, the cursor goes onto the item of the combo's current value once A is
+// released, and back onto the combo when the list closes.
 // Repeat while held: first after NavRepeatDelay, then every NavRepeatInterval (level delta, the dt ReadInput gets). A
 // direction already held when the menu opens does nothing until released.
 using System;
@@ -95,20 +96,28 @@ namespace HP1.UEScript
             step(dir);
         }
 
-        // Once per poll in a menu, before the d-pad: a list that opened gets the cursor on the current value's item. Placed on
-        // the second poll that sees it open: the list takes its place and size in its first BeforePaint after DropDown
-        // (HPMenuOptionComboList.BeforePaint), which runs in the frame between the two polls.
+        // Once per poll in a menu, before the d-pad: a list the pad (or a menu tap) opened gets the cursor on the current
+        // value's item. Not before the second poll that sees it open: the list takes its place and size in its first
+        // BeforePaint after DropDown (HPMenuOptionComboList.BeforePaint), which runs in the frame between the two polls. And
+        // not while the opening press is held: the list opens on the press (UWindowEditBox.LMouseDown), so its release over an
+        // item would be UWindowComboList.LMouseUp -> ExecuteItem and close the list at once (issue 40). A list the mouse
+        // opened leaves the cursor to the mouse.
         bool _listWasOpen, _listPlaced;
+        UEObject _listCombo;   // the combo whose list the pad opened
         void MenuListPoll(UEInterpreter interp, UEObject console, UEObject pawn, bool menu)
         {
             UEObject list = menu ? OpenComboList(console?.GetProp("Root") as UEObject) : null;
-            bool open = list is not null;
-            // Closed (A picked, B or a click elsewhere): the cursor goes back onto the control that opened it, if still there.
-            if (!open && _listWasOpen && _navTarget is UEObject t
-                && MenuTargets(interp, console.GetProp("Root") as UEObject).Find(c => ReferenceEquals(c.W, t)) is var back && back.W is not null)
+            bool open = list is not null, pressed = _padVirtualDown.Contains("LeftMouse");
+            if (open && !_listWasOpen) { _listPlaced = false; _listCombo = pressed ? list.GetProp("Owner") as UEObject : null; }
+            // Closed (A picked, B or a click elsewhere): the cursor goes back onto the combo that opened it, if still there. Not
+            // onto the last d-pad target: the combo may have been reached with the right stick (issue 40: that was Back).
+            if (!open && _listWasOpen && _listCombo is UEObject combo
+                && MenuTargets(interp, console.GetProp("Root") as UEObject).Find(c => ReferenceEquals(c.W.GetProp("ParentWindow"), combo)) is var back && back.W is not null)
+            {
+                _navTarget = back.W;
                 MoveCursor(interp, console, pawn, back.X, back.Y);
-            if (!open) _listPlaced = false;
-            else if (_listWasOpen && !_listPlaced)
+            }
+            else if (open && _listWasOpen && _listCombo is not null && !_listPlaced && !pressed)
             {
                 _listPlaced = true;
                 List<UEObject> items = ListItems(list);

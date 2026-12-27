@@ -320,7 +320,12 @@ namespace HP1.Core
                 if (kv.Value.Path is { } p && p.EndsWith(".unr", StringComparison.OrdinalIgnoreCase)
                     && !string.Equals(kv.Key, "Entry", StringComparison.OrdinalIgnoreCase)
                     && !string.Equals(kv.Key, name, StringComparison.OrdinalIgnoreCase))
+                {
                     _linkers.Remove(kv.Key);    // ResetLoaders(old level) (246663)
+                    // the reach list (RecordRefs) keeps what each export read; the old level's exports are no root's any
+                    // more (_mapRoots and _playRoots are cleared below), and their rows held the whole old linker
+                    if (RecordRefs && !Hp3) foreach (Exp e in kv.Value.Exports) if (e is not null) _refs.Remove(e);
+                }
             GetLinker(name, mapPath);
             bool entry = string.Equals(name, "Entry", StringComparison.OrdinalIgnoreCase);
             if (RecordRefs && !(entry && _mapLoads == 0)) { _mapRoots.Clear(); _playRoots.Clear(); }

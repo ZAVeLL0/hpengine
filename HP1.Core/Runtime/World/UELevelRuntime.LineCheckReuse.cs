@@ -49,7 +49,9 @@ namespace HP1.UEScript
         struct MlcCand
         {
             public int Handle;
-            public UEObject Actor;
+            // Objects as their ObjectId (unique for the process; 0: none): this array lives in the old heap, and a reference to a
+            // newly spawned actor in it had to be followed by every collection.
+            public int Actor;
             public UClass Class;
             public bool Destroyed, CollideActors;
             public UEPrimitiveKind Prim;
@@ -57,7 +59,7 @@ namespace HP1.UEScript
             public float R, W, H;
             public UERotator Rot;
             public int Version;                       // mesh and brush primitives: the bag Version
-            public UEObject Main, Post;               // brush: the scale bags and their Versions
+            public int Main, Post;                    // brush: the scale bags (ObjectId) and their Versions
             public int MainVersion, PostVersion;
         }
 
@@ -200,7 +202,7 @@ namespace HP1.UEScript
                 ref MlcCand c = ref cands[c0 + j];
                 ref CollDense d = ref Dense(handle);
                 UEObject a = d.Actor;
-                if (!ReferenceEquals(a, c.Actor) || !ReferenceEquals(a.Class, c.Class) || a.Destroyed != c.Destroyed) return false;
+                if (a.ObjectId != c.Actor || !ReferenceEquals(a.Class, c.Class) || a.Destroyed != c.Destroyed) return false;
                 if (c.Destroyed) continue;
                 if (d.CollideActors != c.CollideActors) return false;
                 if (!c.CollideActors) continue;
@@ -222,7 +224,7 @@ namespace HP1.UEScript
                     default:   // Brush
                         if (d.Version != c.Version) return false;
                         UEObject main = a.GetProp(K_MainScale) as UEObject, post = a.GetProp(K_PostScale) as UEObject;
-                        if (!ReferenceEquals(main, c.Main) || !ReferenceEquals(post, c.Post)
+                        if ((main?.ObjectId ?? 0) != c.Main || (post?.ObjectId ?? 0) != c.Post
                             || (main?.Props.Version ?? 0) != c.MainVersion || (post?.Props.Version ?? 0) != c.PostVersion) return false;
                         break;
                 }
@@ -236,7 +238,7 @@ namespace HP1.UEScript
             var c = new MlcCand
             {
                 Handle = handle,
-                Actor = d.Actor,
+                Actor = d.Actor.ObjectId,
                 Class = d.Actor.Class,
                 Destroyed = d.Actor.Destroyed,
                 CollideActors = d.CollideActors,
@@ -250,8 +252,9 @@ namespace HP1.UEScript
             };
             if (!c.Destroyed && c.CollideActors && kind == UEPrimitiveKind.Brush)
             {
-                c.Main = d.Actor.GetProp(K_MainScale) as UEObject; c.Post = d.Actor.GetProp(K_PostScale) as UEObject;
-                c.MainVersion = c.Main?.Props.Version ?? 0; c.PostVersion = c.Post?.Props.Version ?? 0;
+                UEObject main = d.Actor.GetProp(K_MainScale) as UEObject, post = d.Actor.GetProp(K_PostScale) as UEObject;
+                c.Main = main?.ObjectId ?? 0; c.Post = post?.ObjectId ?? 0;
+                c.MainVersion = main?.Props.Version ?? 0; c.PostVersion = post?.Props.Version ?? 0;
             }
             if (_mlcCandScratchCount == _mlcCandScratch.Length) Array.Resize(ref _mlcCandScratch, _mlcCandScratchCount * 2);
             _mlcCandScratch[_mlcCandScratchCount++] = c;
@@ -292,7 +295,8 @@ namespace HP1.UEScript
             if (n > 0)
             {
                 int off = _mlcCands.Alloc(n, e, _mlcEnt, hits: false);
-                Array.Copy(_mlcCandScratch, 0, _mlcCands.Items, off, n);
+                // one by one: a bulk copy marks the whole range as written with references for the next collection
+                for (int i = 0; i < n; i++) _mlcCands.Items[off + i] = _mlcCandScratch[i];
                 Array.Clear(_mlcCandScratch, 0, n);
                 en.CandOff = off;
             }

@@ -117,6 +117,22 @@ namespace HP1.UEScript
         // while Tut1Ron.uc asks for 'breath').
         public UEAnimSequenceInfo AnimSequenceLookup(UEObject actor, string sequenceName)
         {
+            if (AnimSequenceOf(actor, sequenceName) is not { } sequence) return null;
+            var notifies = new List<(float, string)>(sequence.Notifies.Length);
+            foreach (Hp1AnimNotify n in sequence.Notifies) notifies.Add((n.Time, n.Function));
+            return new UEAnimSequenceInfo
+            {
+                Name = sequence.Name,
+                Rate = sequence.Rate,
+                NumFrames = sequence.NumFrames,
+                Group = sequence.Group,
+                Notifies = notifies,
+            };
+        }
+
+        // The catalogue's own record of that sequence (the animation tick reads its notifies without a copy).
+        Hp1AnimSequence AnimSequenceOf(UEObject actor, string sequenceName)
+        {
             if (MeshCatalog is null || actor is null || string.IsNullOrEmpty(sequenceName))
                 return null;
             if (actor.GetProp(PK.Mesh) is not UEResourceRef meshRef) return null;
@@ -132,17 +148,7 @@ namespace HP1.UEScript
                 sequence = anim is not null && anim.TryGetValue(sequenceName, out Hp1AnimSequence s) ? s : null;
             }
             else sequence = MeshCatalog.FindSequence(meshRef, sequenceName);
-            if (sequence is null) return null;
-            var notifies = new List<(float, string)>(sequence.Notifies.Length);
-            foreach (Hp1AnimNotify n in sequence.Notifies) notifies.Add((n.Time, n.Function));
-            return new UEAnimSequenceInfo
-            {
-                Name = sequence.Name,
-                Rate = sequence.Rate,
-                NumFrames = sequence.NumFrames,
-                Group = sequence.Group,
-                Notifies = notifies,
-            };
+            return sequence;
         }
 
         // AActor::Tick's animation loop compares its floats with fcom/fnstsw (0x103b39ef..0x103b3c6e) [HP2 0x103c12df..,
@@ -202,11 +208,11 @@ namespace HP1.UEScript
                 // to the ANIMATOR (a silently missing handler is skipped).
                 if (actor.GetZ(PK.bAnimNotify)
                     && actor.GetProp(PK.Mesh) is not null
-                    && AnimSequenceLookup(actor, sequenceName) is UEAnimSequenceInfo sequence)
+                    && AnimSequenceOf(actor, sequenceName) is { } sequence)
                 {
                     string nearestFn = null;
                     float nearestTime = 0f, best = 100000f;
-                    foreach ((float time, string function) in sequence.Notifies)
+                    foreach ((float time, string function) in sequence.Notifies)   // a record deconstructs to its two fields
                         // from < time: `fcomp; test ah,1; je` skip (0x103b3b88..0x103b3b93), unordered is a candidate;
                         // time <= AnimFrame: `fcomp; test ah,1; jne` skip (0x103b3b98..0x103b3b9f).
                         if ((AnimFcom(from, time) & HP1.Core.X87Ext.C0) != 0 && (AnimFcom(to, time) & HP1.Core.X87Ext.C0) == 0

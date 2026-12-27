@@ -216,6 +216,7 @@ namespace HP1.UEScript
         // ponytail: the final per-wedge value; a wedge shared by two materials whose batch (FUN_10b0cda0) flushes between
         // them would show the earlier partial value — no such wedge known, read FUN_10b0cda0's flush if a mesh needs it.
         public const float BiasRefFX = 800f;
+        [ThreadStatic] static int[] t_uses;
         public static float[] TwoSidedDepthScale(UESceneNode f, int[] triWedge, int[] wedgeVertex, int[] triMaterial, int[] materialFlags,
             UEVector[] points, int actorPolyFlags, bool twoSidedBias)
         {
@@ -231,12 +232,18 @@ namespace HP1.UEScript
                 if (oc is null) FramePoints(f, points, out _, out _, out fz, out oc);
                 int w0 = triWedge[t * 3], w1 = triWedge[t * 3 + 1], w2 = triWedge[t * 3 + 2];
                 if ((oc[wedgeVertex[w0]] & oc[wedgeVertex[w1]] & oc[wedgeVertex[w2]]) != 0) continue;   // TwoSided: no facing test
-                uses ??= new int[wedgeVertex.Length];
+                if (uses is null)
+                {
+                    // this thread's scratch, used inside this call only
+                    if (t_uses is null || t_uses.Length < wedgeVertex.Length) t_uses = new int[Math.Max(wedgeVertex.Length, 256)];
+                    uses = t_uses;
+                    Array.Clear(uses, 0, wedgeVertex.Length);
+                }
                 uses[w0]++; uses[w1]++; uses[w2]++;
             }
             if (uses is null) return null;
-            var scale = new float[uses.Length];
-            for (int w = 0; w < uses.Length; w++)
+            var scale = new float[wedgeVertex.Length];
+            for (int w = 0; w < scale.Length; w++)
             {
                 scale[w] = 1f;
                 if (uses[w] == 0) continue;

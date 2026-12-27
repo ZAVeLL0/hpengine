@@ -86,6 +86,31 @@ static class Program
         return res;
     }
 
+    // The engine's own collections (PlayCollect; DECISIONS 2026-12-26).
+    static void Collections()
+    {
+        const long E = 32;
+        Check("collect: not before the amount", !PlayCollect.Due(E - 1, E, true, 100, 1));
+        Check("collect: at the amount only while Core is idle and the next frame is further away than it takes",
+            PlayCollect.Due(E, E, true, 3, 3) && !PlayCollect.Due(E, E, true, 2.9, 3) && !PlayCollect.Due(E, E, false, 100, 3));
+        Check("collect: from 1.5 of it Core idle is enough, from 2 at once", PlayCollect.Due(48, E, true, 0, 3) && !PlayCollect.Due(48, E, false, 100, 3) && PlayCollect.Due(64, E, false, 0, 3));
+        // frames that allocate 1 MB each: every collection is ours (two counts each: the collection and the region's opening)
+        PlayCollect.AfterFrame(true, true, 100); int c0 = 0, taken = 0; object keep = null;
+        for (int f = 0; f < 400; f++)
+        {
+            for (int i = 0; i < 1024; i++) keep = new byte[1000];
+            PlayCollect.AfterFrame(true, false, 100);
+            if (taken == 0 && PlayCollect.Taken > 0 && System.Runtime.GCSettings.LatencyMode == System.Runtime.GCLatencyMode.NoGCRegion) { taken = PlayCollect.Taken; c0 = GC.CollectionCount(0); }
+        }
+        GC.KeepAlive(keep);
+        int own = PlayCollect.Taken - taken, all = GC.CollectionCount(0) - c0;
+        Check("collect: the runtime takes none of its own in between", own >= 8 && all == 2 * own, $"own {own}, counted {all}");
+        // a save starts inside the region (SaveGame): it ends it, then sets its own mode
+        HP1.UEScript.UELevelRuntime.EndNoCollections();
+        var mode = System.Runtime.GCSettings.LatencyMode;
+        Check("collect: the region is closed for a save", mode != System.Runtime.GCLatencyMode.NoGCRegion);
+    }
+
     static void Rule2()
     {
         double step = 1 / 60.0;
@@ -417,7 +442,7 @@ static class Program
         vsm.Present(1.0 + 10 / 60.0);   // refreshes at 2.5 .. 9.5 steps: two take the queued frames, six find none
         Check("vsync model: refreshes with nothing queued are counted", vsm.Empty == 6, $"{vsm.Empty}");
         Check("vsync model: a frame is shown at the next refresh", Math.Abs(vsm.LastShown - (1.0 + 10.5 / 60.0)) < 1e-9, $"{vsm.LastShown}");
-        Rule2();
+        Collections(); Rule2();
 
         // ── present rate (PresentClock): Steam Deck Game Mode, mode 90 Hz, gamescope presents 60 (author 2026-12-12) ──
         // Held acquires return on each 60 Hz refresh (±0.2 ms jitter): the rate is measured and replaces the mode's.

@@ -170,6 +170,10 @@ namespace HPEngine
         // intervals of play with the step they are judged against (window thread)
         static readonly System.Collections.Generic.List<float> cPend = new(), wPend = new(), mapTicks = new();
         static double mapStep; static string mapOf;
+        // "[BudgetGC]", per map visit: the collector's pauses in the intervals of play (an interval's sum) and the engine's own collections
+        // (PlayCollect) - the rule of DECISIONS 2026-12-26: none over CollectLimitMs
+        const double CollectLimitMs = 4;
+        static readonly System.Collections.Generic.List<float> mapPauses = new(); static double mapPlay; static long mapAlloc; static int mapG0, mapG2, mapMissed;
         static void TickLine(string game)
         {
             if (mapOf is not null && mapTicks.Count > 0)
@@ -180,6 +184,14 @@ namespace HPEngine
                 Console.WriteLine(FormattableString.Invariant($"[BudgetTick] {game} map={mapOf} step={mapStep:F2} ticks={t.Length} mean={sum / t.Length:F2} p50={P(0.5):F2} p90={P(0.9):F2} p99={P(0.99):F2} max={t[^1]:F1} over={over}"));
             }
             mapTicks.Clear();
+            if (mapOf is not null && mapPlay > 0)
+            {
+                float[] t = mapPauses.ToArray(); Array.Sort(t); double sum = 0; int over = 0; foreach (float x in t) { sum += x; if (x > CollectLimitMs) over++; }
+                float P(double q) => t.Length == 0 ? 0 : t[Math.Min(t.Length - 1, (int)(q * t.Length))];
+                double min = mapPlay / 60;
+                Console.WriteLine(FormattableString.Invariant($"[BudgetGC] {game} map={mapOf} play={mapPlay:F1} collections={mapG0} full={mapG2} pauses={t.Length} p50={P(0.5):F2} p99={P(0.99):F2} max={P(1):F2} over4ms={over} missedwith={mapMissed} pausemsmin={sum / min:F1} allocMBmin={mapAlloc / 1048576.0 / min:F0} heapMB={GC.GetGCMemoryInfo(GCKind.Any).HeapSizeBytes / 1048576.0:F0}"));
+            }
+            mapPauses.Clear(); mapPlay = 0; mapAlloc = 0; mapG0 = mapG2 = mapMissed = 0;
         }
         // every Core tick's time, for the p50 / p99 of the run ("[BudgetRun]" at the end)
         static readonly System.Collections.Generic.List<float> s_ticks = new();
@@ -304,6 +316,7 @@ namespace HPEngine
                     sumPlay += gap / 1000; sumFrames++; sumMissed += missed; sumCoreAlloc += ca; sumWinAlloc += alloc - lastAlloc; sumProcAlloc += proc - lastProc; sumTicks += ctk; sumAllocTicks += cat; if (alloc > lastAlloc) sumAllocFrames++;
                     sumSlowTicks += cst; if (drawMs + frontMs >= DrawShare * periodMs) sumSlowDraws++; if ((sc.WaitNs - lastSched.WaitNs) / 1e6 >= SchedRunMs || lateMs >= SchedLateMs) sumSched++;
                     if (gpuMs >= 0 && s_gpu.Count < 2_000_000) s_gpu.Add((float)gpuMs);
+                    mapPlay += gap / 1000; mapAlloc += proc - lastProc; mapG0 += g0 - lastG0; mapG2 += g2 - lastG2; if (pauseMs > 0) { mapPauses.Add((float)pauseMs); if (missed > 0) mapMissed++; }
                     sumG0 += g0 - lastG0; sumG1 += g1 - lastG1; sumG2 += g2 - lastG2; sumPause += pauseMs; sumPauseMax = Math.Max(sumPauseMax, pauseMs);
                 }
                 double firstMs = itemsMs + jitMs + cnMs + cjMs;

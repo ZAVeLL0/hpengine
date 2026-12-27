@@ -1922,8 +1922,8 @@ namespace HPEngine
                     Console.WriteLine(FormattableString.Invariant($"[PaceModel] {at - psFrom:F1} s: refreshes without a new frame {vsyncModel.Empty - vmEmpty}, held presents {vsyncModel.Held - vmHeld} (HPENGINE_TEST_VSYNC={VsyncModel.TestHz})"));
                     vmEmpty = vsyncModel.Empty; vmHeld = vsyncModel.Held;
                 }
-                if (psFrames > 0) Console.WriteLine(FormattableString.Invariant($"[Pace] {at - psFrom:F1} s: frames {psFrames}, ticks {psTicks}; late frames {psLate}, held acquires {psHeld} (GPU {psFence}, max {psFenceMax:F1} ms), slow ticks {psSlow} (max {psTickMax:F1} ms), uneven ticks {psOff}, GC pauses {psGc} (max {psGcMax:F1} ms); frames that waited for a tick {psWaited}, underruns {psUnder} (max {psUnderMax:F1} ms late), animation error mean {(psAnimN > 0 ? psAnimSum / psAnimN : 0):F3} ms max {psAnimMax:F2} ms, delay {(pacer.Interpolates && threaded ? shown.Delay.Value * 1000 : 0):F1} ms; map {budgetMap}"));
-                psFrames = psTicks = psLate = psHeld = psFence = psSlow = psOff = psGc = psWaited = psUnder = psAnimN = 0; psFenceMax = psTickMax = psGcMax = psUnderMax = psAnimSum = psAnimMax = 0; psFrom = at;
+                if (psFrames > 0) Console.WriteLine(FormattableString.Invariant($"[Pace] {at - psFrom:F1} s: frames {psFrames}, ticks {psTicks}; late frames {psLate}, held acquires {psHeld} (GPU {psFence}, max {psFenceMax:F1} ms), slow ticks {psSlow} (max {psTickMax:F1} ms), uneven ticks {psOff}, GC pauses {psGc} (max {psGcMax:F1} ms), of them the engine's own {PlayCollect.Taken} (max {PlayCollect.TakenMaxMs:F1} ms); frames that waited for a tick {psWaited}, underruns {psUnder} (max {psUnderMax:F1} ms late), animation error mean {(psAnimN > 0 ? psAnimSum / psAnimN : 0):F3} ms max {psAnimMax:F2} ms, delay {(pacer.Interpolates && threaded ? shown.Delay.Value * 1000 : 0):F1} ms; map {budgetMap}"));
+                psFrames = psTicks = psLate = psHeld = psFence = psSlow = psOff = psGc = psWaited = psUnder = psAnimN = 0; psFenceMax = psTickMax = psGcMax = psUnderMax = psAnimSum = psAnimMax = 0; psFrom = at; PlayCollect.Taken = 0; PlayCollect.TakenMaxMs = 0;
             }
             // The previous frame is Core's too (jobBefore = LatestFrame before the tick): its actor list is one of the three
             // Core rotates, which a tick that builds two frames (save progress, LoadMap fade) overwrites while it is drawn.
@@ -2328,6 +2328,7 @@ namespace HPEngine
                 r.HideWorld = false;
                 bool queueFull = (!r.Offscreen || vsyncModel is not null) && r.Presents.TakeFull();
                 pacer.RenderDone(now, queueFull);
+                PlayCollect.AfterFrame(!(threaded && coreThread.Busy), load: r.HideWorld, 1000 * pacer.SleepUntil(sw.Elapsed.TotalSeconds, logic: !pacer.Interpolates));
                 if (queueFull && threaded && pacer.Interpolates) shown.Skipped(pacer.RenderStep);
                 double rms = (Stopwatch.GetTimestamp() - t1) * 1000.0 / Stopwatch.Frequency;
                 rend += rms; allRend += rms;

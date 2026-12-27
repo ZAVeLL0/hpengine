@@ -642,25 +642,25 @@ namespace HP1.UEScript
         // no parts (null).
         ActorViewSets MeshDrawParts(List<(int View, MeshPose Pose)> draws)
         {
-            var keys = new List<(int Id, bool Weapon)>();
-            var byKey = new Dictionary<(int, bool), List<(int View, MeshPose Pose)>>();
+            var keys = new List<(int Id, bool Weapon)>(draws.Count);
+            var byKey = new Dictionary<(int, bool), List<(int View, MeshPose Pose)>>(draws.Count);
             foreach (var d in draws)
             {
                 var k = (d.Pose.ObjectId, d.Pose.Weapon);
-                if (!byKey.TryGetValue(k, out var l)) { byKey[k] = l = new(); keys.Add(k); }
+                if (!byKey.TryGetValue(k, out var l)) { byKey[k] = l = new(1); keys.Add(k); }
                 l.Add(d);
             }
-            var parts = new List<(int Pose, int Verts, UEVector[] Points, List<int> Views)>();
+            var parts = new List<(int Pose, int Verts, UEVector[] Points, List<int> Views)>(draws.Count);
             foreach (var k in keys)
             {
                 var ds = byKey[k];
                 UEVector[] basePts = ds[0].Pose.Points;
-                var groups = new List<(int Verts, UEVector[] Points, List<int> Views)>();
+                var groups = new List<(int Verts, UEVector[] Points, List<int> Views)>(1);
                 foreach (var d in ds)
                 {
                     int lv = d.Pose.LodParts[0].Verts;
                     int g = groups.FindIndex(x => x.Verts == lv && SamePoints(x.Points, d.Pose.Points));
-                    if (g < 0) groups.Add((lv, d.Pose.Points, new List<int> { d.View })); else groups[g].Views.Add(d.View);
+                    if (g < 0) groups.Add((lv, d.Pose.Points, new List<int>(1) { d.View })); else groups[g].Views.Add(d.View);
                 }
                 int pi = _meshPoses.Count;
                 _meshPoses.Add(new MeshPose(k.Id, k.Weapon, ds[0].Pose.MeshPath, basePts, latePass: ds[0].Pose.LatePass));

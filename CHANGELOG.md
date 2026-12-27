@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.5.3 — 2026-12-27
+
+Fixed:
+
+- Philosopher's Stone and Chamber of Secrets: memory no longer grows with every level change (about 1 MB a level
+  since 1.5.0).
+- Chamber of Secrets: when a save could not be loaded at the start, the level went on with black walls, floors and
+  doors. By Jeroen Evens (#38).
+- Philosopher's Stone and Chamber of Secrets, gamepad: a drop-down on the Options page (Resolution and the others) stays
+  open when A is released, and closing it leaves the cursor on that setting instead of jumping to another button, such
+  as Back (#40).
+- Philosopher's Stone: Peeves no longer gets stuck in a wall during the first fight with him, which left him flying on the
+  spot and immune to spells (#39). The original's scripts very likely have this too; the fix is ours.
+- Philosopher's Stone and Chamber of Secrets: the rare one- or two-frame stutter a few times a minute, seen on a MacBook
+  Pro at 120 Hz (#21). Memory is now cleaned up in small steps between frames, and both games use less temporary memory while
+  you play; the longest pause in our measurements is shorter in both.
+- Launcher (Windows, Linux): the "setup stopped unexpectedly" message is shown in the launcher's language.
+
+Changed:
+
+- macOS: the launcher now asks for macOS 14 or newer, which is what the .NET runtime inside it needs. It used to say 13,
+  and on macOS 13 some steps stopped with "code 6" (the Prisoner of Azkaban setup, #35).
+
 ## 1.5.2 — 2026-12-26
 
 New:

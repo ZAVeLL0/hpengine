@@ -645,7 +645,8 @@ namespace HP1.UEScript
             if (!actor.GetZ(PK.bCollideActors)) return;
             if (!_hashHandle.TryGetValue(actor, out int handle)) return;
             Vector3 loc = actor.GetV(PK.Location);
-            if (actor.GetProp(PK.ColLocation) is { } cl && UEInterpreter.AsVector3(cl) is var colLoc && loc != colLoc)
+            UEVal cl = actor.Props.GetVal(PK.ColLocation);
+            if (!cl.IsNull && (cl.T == UEValTag.Vector ? cl.Vec : UEInterpreter.AsVector3(cl.ToObject())) is var colLoc && loc != colLoc)
                 Log($"collision_hash_warn moved_without_proper_hashing "
                     + $"actor={actor.GetProp(PK.Name)} loc={loc} colLoc={colLoc}");
             (Vector3 min, Vector3 max) = HashBoxOf(actor);
@@ -680,7 +681,8 @@ namespace HP1.UEScript
             // Shipped emits this BEFORE branching on bSweepAll, so the destroy
             // path warns exactly like the extent path does.
             Vector3 loc = actor.GetV(PK.Location);
-            if (actor.GetProp(PK.ColLocation) is { } cl && UEInterpreter.AsVector3(cl) is var colLoc && loc != colLoc)
+            UEVal cl = actor.Props.GetVal(PK.ColLocation);
+            if (!cl.IsNull && (cl.T == UEValTag.Vector ? cl.Vec : UEInterpreter.AsVector3(cl.ToObject())) is var colLoc && loc != colLoc)
                 Log($"collision_hash_warn moved_without_proper_hashing "
                     + $"actor={actor.GetProp(PK.Name)} loc={loc} colLoc={colLoc}");
             CollisionHash.RemoveAll(handle);

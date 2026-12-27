@@ -179,7 +179,7 @@ case " $* " in *" osx-"*)
 	<key>HPEngineUpdateKey</key><string>$PUBKEY</string>}${HP2_PREVIEW:+
 	<key>HPEngineHp2</key><true/>}${HP3_PREVIEW:+
 	<key>HPEngineHp3</key><true/>}
-	<key>LSMinimumSystemVersion</key><string>13.0</string>
+	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.games</string>
 	<key>NSHighResolutionCapable</key><true/>
 </dict>

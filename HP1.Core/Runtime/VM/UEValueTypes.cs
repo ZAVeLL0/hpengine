@@ -50,7 +50,7 @@ namespace HP1.UEScript
             if (m is not null && ReferenceEquals(m.S, text)) return m.V;
             string v;
             lock (_lock) { string k = Fold(text); if (!_spelling.TryGetValue(k, out v)) _spelling[k] = v = text; }
-            System.Threading.Volatile.Write(ref _memo[slot], new Memo(text, v));
+            if (UEPropNameComparer.Lasting(text)) System.Threading.Volatile.Write(ref _memo[slot], new Memo(text, v));
             return v;
         }
 

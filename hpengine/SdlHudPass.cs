@@ -172,6 +172,15 @@ namespace HPEngine
             return true;
         }
 
+        // The _hudTex key of a texture, made once (it is looked up for every quad of every frame). version -1: a package texture.
+        readonly Dictionary<(string Path, bool Glyph, int Version, int Scale), string> _hudKeys = new();
+        string HudKey(string path, bool glyph, int version, int scale)
+        {
+            if (_hudKeys.TryGetValue((path, glyph, version, scale), out string key)) return key;
+            return _hudKeys[(path, glyph, version, scale)] = version < 0 ? (glyph ? "font|" : "hud|") + path
+                : (glyph ? "rtfont|" : "rt|") + path + "|" + version + "|" + scale;
+        }
+
         nint HudTexture(string path, HudQuadSource source, float pagePixels)
         {
             if (string.IsNullOrEmpty(path)) return (nint)_hudWhite;
@@ -186,7 +195,7 @@ namespace HPEngine
                 // at that size, so text is drawn texel for pixel instead of stretched (UENativeFont.Coverage, NOT ORIGINAL).
                 UENativeFont nf = glyph ? UENativeFonts.OfPage(path) : null;
                 int scale = nf is null ? 1 : Math.Max(1, (int)MathF.Round(pagePixels / rt.USize));
-                string rkey = (glyph ? "rtfont|" : "rt|") + path + "|" + rt.Version + "|" + scale;
+                string rkey = HudKey(path, glyph, rt.Version, scale);
                 if (_hudTex.TryGetValue(rkey, out nint rtex)) return rtex;
                 long rt0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 if (nf is not null)
@@ -231,7 +240,7 @@ namespace HPEngine
                 UESlow.Note(glyph ? "font pages" : "runtime textures", rkey, rt0);
                 return (nint)gt;
             }
-            string key = (source == HudQuadSource.Glyph ? "font|" : "hud|") + path;
+            string key = HudKey(path, source == HudQuadSource.Glyph, -1, 0);
             if (_hudTex.TryGetValue(key, out nint t)) return t;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             UETextureSource.TextureData d = _src.Get(path);

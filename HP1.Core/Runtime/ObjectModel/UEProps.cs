@@ -91,7 +91,7 @@ namespace HP1.UEScript
             Memo m = Volatile.Read(ref _memo[ms]);
             if (m is not null && ReferenceEquals(m.S, key)) return m.Id;
             int id = Probe(key, true);
-            Volatile.Write(ref _memo[ms], new Memo(key, id));
+            if (UEPropNameComparer.Lasting(key)) Volatile.Write(ref _memo[ms], new Memo(key, id));
             return id;
         }
 
@@ -103,7 +103,7 @@ namespace HP1.UEScript
             Memo m = Volatile.Read(ref _memo[ms]);
             if (m is not null && ReferenceEquals(m.S, key)) return m.Id;
             int id = Probe(key, false);
-            if (id >= 0) Volatile.Write(ref _memo[ms], new Memo(key, id));
+            if (id >= 0 && UEPropNameComparer.Lasting(key)) Volatile.Write(ref _memo[ms], new Memo(key, id));
             return id;
         }
 

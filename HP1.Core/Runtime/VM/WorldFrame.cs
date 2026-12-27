@@ -1229,9 +1229,15 @@ namespace HP1.UEScript
             var setOf = new Dictionary<int, int>(views.Count);
             var sets = new List<int[]>();
             var byKey = new Dictionary<string, int>();
-            int Intern(IEnumerable<int> members)
+            int Intern(IReadOnlyCollection<int> members)
             {
-                int[] v = members.Distinct().OrderBy(x => x).ToArray();
+                // the distinct members in ascending order
+                var v = new int[members.Count];
+                ((ICollection<int>)members).CopyTo(v, 0);
+                System.Array.Sort(v);
+                int n = 0;
+                for (int j = 0; j < v.Length; j++) if (j == 0 || v[j] != v[j - 1]) v[n++] = v[j];
+                if (n != v.Length) System.Array.Resize(ref v, n);
                 string key = string.Join(",", v);
                 if (!byKey.TryGetValue(key, out int i)) { i = sets.Count; byKey[key] = i; sets.Add(v); }
                 return i;

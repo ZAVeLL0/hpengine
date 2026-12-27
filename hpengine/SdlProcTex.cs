@@ -64,6 +64,8 @@ namespace HPEngine
             if (p.fire) Proc.MarkFireUsed(p.e.Key, _procFrame); else Proc.MarkWetUsed(p.e.Key, _procFrame);
         }
 
+        readonly HashSet<nint> _iceDrawn = new();
+        readonly List<KeyValuePair<nint, (ProcTextures.Entry e, bool fire, int uploaded)>> _procList = new();
         // nowSeconds: viewport wall clock (UViewport::Lock -> appSeconds); frame: render frame number.
         public void TickProc(int frame, double nowSeconds)
         {
@@ -71,7 +73,8 @@ namespace HPEngine
             // Ice: Update with the same viewport wall clock and frame number; only for those drawn this frame.
             if (_ice.Count > 0)
             {
-                var drawn = new HashSet<nint>();
+                HashSet<nint> drawn = _iceDrawn;   // this call's scratch (window thread)
+                drawn.Clear();
                 for (int i = 0; i < _draws.Count; i++) if (_drawnTex.Contains(_draws[i].b.Material)) drawn.Add(_animTex.Length > i && _animTex[i] != 0 ? _animTex[i] : _draws[i].tex);
                 foreach (var d in _actorDraws) drawn.Add(d.tex);
                 foreach (var kv in _ice)
@@ -85,7 +88,9 @@ namespace HPEngine
             for (int i = 0; i < _draws.Count; i++) if (_drawnTex.Contains(_draws[i].b.Material)) MarkProc(_animTex.Length > i && _animTex[i] != 0 ? _animTex[i] : _draws[i].tex);
             foreach (var d in _actorDraws) MarkProc(d.tex);
             Proc.TickAll(frame, nowSeconds);
-            foreach (var kv in _proc.ToArray())
+            _procList.Clear();
+            foreach (var kv in _proc) _procList.Add(kv);   // a copy: the loop writes _proc
+            foreach (var kv in _procList)
             {
                 var (e, fire, up) = kv.Value;
                 if (e.Version == up) continue;

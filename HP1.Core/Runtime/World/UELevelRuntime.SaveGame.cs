@@ -116,6 +116,7 @@ namespace HP1.UEScript
         // mods: the enabled HPEngine mods (UEGameEngine.Boot), written into the script record; null = none.
         public byte[] SaveGame(UEInterpreter interp, IReadOnlyList<string> mods = null)
         {
+            EndNoCollections();   // the window's region between its collections (PlayCollect): the mode cannot be set inside one
             // No full collection during the save (perf, 2026-11-29): the save's large buffers (MemoryStream growth, ToArray,
             // ~5 MB on HP2 Entryhall_hub) can trigger a gen2 on the ~800 MB heap; on that tick the HP2 save took 340-535 ms
             // instead of ~110 (audit/product_budget.sh, budget 250). LowLatency defers gen2 to after the save; gen0/1 still
@@ -127,8 +128,7 @@ namespace HP1.UEScript
                 finally
                 {
                     // More than the room was used: the region has ended by itself, possibly between this test and the call.
-                    if (System.Runtime.GCSettings.LatencyMode == System.Runtime.GCLatencyMode.NoGCRegion)
-                        try { GC.EndNoGCRegion(); } catch (InvalidOperationException) { }
+                    EndNoCollections();
                 }
             var mode = System.Runtime.GCSettings.LatencyMode;
             System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.LowLatency;
@@ -137,7 +137,12 @@ namespace HP1.UEScript
         }
 
         const long SaveRoomBytes = 48L << 20;
-        static bool NoCollections(long bytes)
+        public static void EndNoCollections()
+        {
+            if (System.Runtime.GCSettings.LatencyMode == System.Runtime.GCLatencyMode.NoGCRegion)
+                try { GC.EndNoGCRegion(); } catch (InvalidOperationException) { }
+        }
+        public static bool NoCollections(long bytes)
         {
             try { return GC.TryStartNoGCRegion(bytes, disallowFullBlockingGC: true); }
             catch (Exception e) when (e is InvalidOperationException or ArgumentOutOfRangeException) { return false; }   // one is running; over the heap's limit

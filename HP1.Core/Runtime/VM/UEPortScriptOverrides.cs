@@ -59,6 +59,9 @@
 // FEBook.KeyEvent, FEStoryBookPage.KeyEvent (author decision 2026-11-15, IMPROVEMENT, NOT ORIGINAL; D-89 (7)): the
 // splash skip and the story-book page skip of the shipped debug mode (bDebugMode) for every player.
 // Details at KeySkipsSplash / SpaceSkipsStoryPage.
+//
+// baseChar.impartInformation, for tut3Peeves in state patrol only (author decision 2026-12-26, NOT ORIGINAL; public issue
+// 39): Peeves stuck inside a wall in LEV_TUT3B is put on a free spot. Details at PeevesOutOfWall.
 using System;
 using System.Collections.Generic;
 using UELib;
@@ -95,6 +98,7 @@ namespace HP1.UEScript
             ("FEBook", "ChangePage", ChangePageClosesComboList),
             ("FEBook", "KeyEvent", KeySkipsSplash),
             ("FEStoryBookPage", "KeyEvent", SpaceSkipsStoryPage),
+            ("baseChar", "impartInformation", PeevesOutOfWall),
         };
 
         // The overrides of HP2's scripts (hgame.u), by author decision 2026-11-16 (NOT ORIGINAL): FESoundVideoPage's
@@ -663,6 +667,7 @@ namespace HP1.UEScript
             ("US153", "killbean.Tick", "7705e1c7b0f236c0"),
             ("US153", "stateJump.HitWall", "2658214266400307"),
             ("US153", "UWindowVScrollBar.Paint", "81d8b2a37bc6ba69"),
+            ("US153", "baseChar.impartInformation", "3b5136a46f556027"),
             ("UK11", "FEBook.ChangePage", "347c82b260c97a42"),
             ("UK11", "FEBook.KeyEvent", "96a7f23e710f65e8"),
             ("UK11", "FEStoryBookPage.KeyEvent", "85aa17df40b5f021"),
@@ -681,6 +686,7 @@ namespace HP1.UEScript
             ("UK11", "killbean.Tick", "7705e1c7b0f236c0"),
             ("UK11", "stateJump.HitWall", "2658214266400307"),
             ("UK11", "UWindowVScrollBar.Paint", "81d8b2a37bc6ba69"),
+            ("UK11", "baseChar.impartInformation", "3b5136a46f556027"),
             ("RU_EA", "FEBook.ChangePage", "347c82b260c97a42"),
             ("RU_EA", "FEBook.KeyEvent", "96a7f23e710f65e8"),
             ("RU_EA", "FEStoryBookPage.KeyEvent", "85aa17df40b5f021"),
@@ -700,6 +706,7 @@ namespace HP1.UEScript
             ("RU_EA", "killbean.Tick", "7705e1c7b0f236c0"),
             ("RU_EA", "stateJump.HitWall", "2658214266400307"),
             ("RU_EA", "UWindowVScrollBar.Paint", "81d8b2a37bc6ba69"),
+            ("RU_EA", "baseChar.impartInformation", "3b5136a46f556027"),
             ("ASIA_EA", "HPMenuOptionCheckBox.BeforePaint", "640ad1d86e3e9c29"),
             ("ASIA_EA", "FEStoryBookPage.KeyEvent", "85aa17df40b5f021"),
             ("ASIA_EA", "FEOptionsPage.LoadAvailableSettings", "6face598af5e3fab"),
@@ -718,6 +725,7 @@ namespace HP1.UEScript
             ("ASIA_EA", "killbean.Tick", "7705e1c7b0f236c0"),
             ("ASIA_EA", "stateJump.HitWall", "2658214266400307"),
             ("ASIA_EA", "UWindowVScrollBar.Paint", "81d8b2a37bc6ba69"),
+            ("ASIA_EA", "baseChar.impartInformation", "3b5136a46f556027"),   // not measured (the disc is not here): its function equals EA's (DECISIONS, HP1 Asian build)
             // R4 modded EN re-release (its v3 and v4 share the .u files): its bound functions are the US ones recompiled, so
             // the compared form gives the US153 hashes (its raw export bytes differed for 16 of them)
             ("MODDED_EN", "HPMenuOptionCheckBox.BeforePaint", "640ad1d86e3e9c29"),
@@ -739,6 +747,7 @@ namespace HP1.UEScript
             ("MODDED_EN", "killbean.Tick", "7705e1c7b0f236c0"),
             ("MODDED_EN", "stateJump.HitWall", "2658214266400307"),
             ("MODDED_EN", "UWindowVScrollBar.Paint", "81d8b2a37bc6ba69"),
+            ("MODDED_EN", "baseChar.impartInformation", "3b5136a46f556027"),
             // R5 City disc: only HPBase.u of its scripts differs from US 1.53, and none of the bound functions in it
             ("CITY_PL", "FEBook.ChangePage", "347c82b260c97a42"),
             ("CITY_PL", "FEBook.KeyEvent", "96a7f23e710f65e8"),
@@ -758,6 +767,7 @@ namespace HP1.UEScript
             ("CITY_PL", "killbean.Tick", "7705e1c7b0f236c0"),
             ("CITY_PL", "stateJump.HitWall", "2658214266400307"),
             ("CITY_PL", "UWindowVScrollBar.Paint", "81d8b2a37bc6ba69"),
+            ("CITY_PL", "baseChar.impartInformation", "3b5136a46f556027"),
             // HP2 (the HP2Table targets; every HP2 release has the same functions: `override_hash` lines of
             // --hp2-improvements with HP2IMPR_OTHER_SYSTEM).
             ("HP2_EN", "FEInputPage.BeforePaint", "355070a3b24bc824"),
@@ -1579,6 +1589,59 @@ namespace HP1.UEScript
         {
             if (!UEInterpreter.ClassIsA(self.Class, "SneakNorris") || args is not { Length: > 0 }) return original();
             return UEInterpreter.AsVector3(args[0]).z > 0.7f ? original() : null;
+        }
+
+        // tut3Peeves, state patrol (author decision 2026-12-26, NOT ORIGINAL: a fix of what is very likely an original bug;
+        // public issue 39, LEV_TUT3B). attackHarry.Tick drifts him with SetLocation, and his collision box (CollideType 3: the
+        // mesh bound turned by Rotation) grows when he turns, which no check compares with the world. Once the box is inside a
+        // wall, every sweep starts in it (hit time 0), physFlying's move and slides are refused, and patrol's
+        // `do { moveTo(navP.location); impartInformation(); sleep(0.005); } until (vsize(location - navP.location) < 200)`
+        // never ends; spells do nothing in patrol, so neither does the fight.
+        // impartInformation is the loop's own call after each moveTo. He is moved only in the state nothing can change any
+        // more: the loop is about to go on to the same node (its own 200 test), his Location and Rotation are those of the
+        // previous pass at an earlier time (so a physics step in between neither moved nor turned him: the next step sweeps
+        // the same box the same way), Velocity, which physFlying derives from the displacement, is zero, and his box overlaps
+        // the world (UModel::PointCheck with the box MoveActor sweeps). A snag he turns out of by himself does not get here.
+        // The spot: ULevel::FindSpot gives his box a free place at the node he flies to, and the engine's own sweep from there
+        // back to him (SingleLineCheck, world and movers) stops at the free point nearest to him on his way. No free place, or
+        // another actor in it: nothing changes and the next pass tries again.
+        internal static Action<string> PeevesOutOfWallBranch;
+        sealed class PeevesPass { public UEObject To; public float Time; public UEVector At; public UERotator Turned; }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UEObject, PeevesPass> _peevesPasses = new();
+        static object PeevesOutOfWall(UEInterpreter interp, UEObject self, object[] args, Func<object> original)
+        {
+            if (UEInterpreter.ClassIsA(self.Class, "tut3Peeves")
+                && string.Equals(self.CurrentStateName, "patrol", StringComparison.OrdinalIgnoreCase)
+                && (interp.Natives as UEGameEngineNatives)?.Runtime is { Bsp: not null } rt
+                && self.GetProp("navP") is UEObject navP)
+            {
+                UEVector at = self.GetV(PK.Location), v = self.GetV(PK.Velocity);
+                UERotator turned = self.GetR(PK.Rotation);
+                float now = (self.GetProp(PK.Level) as UEObject)?.GetF(PK.TimeSeconds) ?? 0f;
+                PeevesPass last = _peevesPasses.GetOrCreateValue(self);
+                bool still = now > last.Time && ReferenceEquals(last.To, navP) && last.At == at
+                    && last.Turned.Pitch == turned.Pitch && last.Turned.Yaw == turned.Yaw && last.Turned.Roll == turned.Roll;
+                (last.To, last.Time, last.At, last.Turned) = (navP, now, at, turned);
+                if (still && (at - navP.GetV(PK.Location)).magnitude >= 200f && v.x == 0f && v.y == 0f && v.z == 0f
+                    && self.GetZ(PK.bCollideWorld))
+                {
+                    (UEVector min, UEVector max) = rt.HashBoxOf(self);
+                    UEVector centre = (min + max) * 0.5f, extent = (max - min) * 0.5f;
+                    UEVector free = navP.GetV(PK.Location) + (centre - at);   // his box with him on the path node
+                    if (!rt.Bsp.PointCheck(centre, extent, null).Hit) PeevesOutOfWallBranch?.Invoke("blocked_not_inside");
+                    else if (!rt.FindSpot(extent, ref free, tryCurrent: true)) PeevesOutOfWallBranch?.Invoke("no_free_spot");
+                    else if (free + (centre - free) * rt.SingleLineCheck(null, null, null, free, centre, extent, traceFlags: 6).Time - centre is var shift
+                             && (rt.CheckEncroachment(interp, self, at + shift, self.GetR(PK.Rotation), bTouchActors: true)
+                                 || !rt.FarMove(interp, self, at + shift, bTest: false, bNoCheck: true)))
+                        PeevesOutOfWallBranch?.Invoke("spot_taken");
+                    else
+                    {
+                        PeevesOutOfWallBranch?.Invoke("moved");
+                        HP1.Core.UETrace.Info($"[Peeves] {self.GetProp(PK.Name)} was inside a wall at {at}, moved to {self.GetV(PK.Location)} (not original)");
+                    }
+                }
+            }
+            return original();
         }
 
         static object Tex(string path)

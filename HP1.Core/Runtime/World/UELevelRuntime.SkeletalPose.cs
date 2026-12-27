@@ -106,8 +106,9 @@ namespace HP1.UEScript
             // Diagnostics (not a shipped field): number of full ApplyAnim calls — the "one GetFrame per frame" fixture.
             public int FullApplies;
             // MeshCoordsOf memo (not a shipped field): the input property values it was computed from (compared by value,
-            // MeshCoordsMemo.SameInput) and the precision window.
-            public object[] CoordsInputs;
+            // MeshCoordsMemo.SameInput) and the precision window. Tagged values, not boxes: storing a new box of the same
+            // value on every call left references from this old array to young objects, which each collection has to follow.
+            public UEVal[] CoordsInputs;
             public bool CoordsPc24;
             public object CoordsHook;
             public BrushCoords CoordsBeforeLocation;   // MeshCoordsBeforeLocation of the same inputs
@@ -374,18 +375,18 @@ namespace HP1.UEScript
         BrushCoords MeshCoordsMemo(UEObject actor, SkelCache cache, UEResourceRef meshRef)
         {
             bool pc24 = UEWorldFrameProducer.FastMathWindow;
-            object[] inputs = cache.CoordsInputs;
+            UEVal[] inputs = cache.CoordsInputs;
             int nInputs = CoordsInputKeys.Length + (UEGameProfile.Current.Game == UEEdition.Game.HP2 ? CoordsInputsHp2.Length : 0);
-            object Input(int i) => i == 0 ? meshRef : i < CoordsInputKeys.Length ? actor.GetProp(CoordsInputKeys[i])
-                : actor.GetProp(CoordsInputsHp2[i - CoordsInputKeys.Length]);
+            UEVal Input(int i) => i == 0 ? UEVal.FromObject(meshRef) : i < CoordsInputKeys.Length ? actor.Props.GetVal(CoordsInputKeys[i])
+                : actor.Props.GetVal(CoordsInputsHp2[i - CoordsInputKeys.Length]);
             bool same = inputs is not null && inputs.Length == nInputs && cache.CoordsPc24 == pc24 && ReferenceEquals(cache.CoordsHook, MeshHashFieldsHook);
             // Every input but Location the same value: the coords before the Location add are the kept ones. Inputs are
             // compared by value (SameInput): script rewrites box the same Rotation / Location again.
             bool sameButLocation = same;
             for (int i = 0; sameButLocation && i < nInputs; i++)
             {
-                object now = Input(i);
-                if (SameInput(inputs[i], now)) { inputs[i] = now; continue; }
+                UEVal now = Input(i);
+                if (SameInput(in inputs[i], in now)) continue;
                 same = false;
                 sameButLocation = i == LocationInput;
                 if (sameButLocation) inputs[i] = now;
@@ -415,35 +416,18 @@ namespace HP1.UEScript
             BrushCoords before = MeshCoordsBeforeLocation(actor, meshRef);
             cache.CoordsBeforeLocation = before;
             BrushCoords c = WithLocation(before, actor);
-            if (inputs is null || inputs.Length != nInputs) inputs = cache.CoordsInputs = new object[nInputs];
+            if (inputs is null || inputs.Length != nInputs) inputs = cache.CoordsInputs = new UEVal[nInputs];
             for (int i = 0; i < nInputs; i++) inputs[i] = Input(i);
             cache.CoordsPc24 = pc24;
             cache.CoordsHook = MeshHashFieldsHook;
             return c;
         }
 
-        // The same input value for GetMeshCoords: the same reference, or a boxed scalar / vector / rotator of the same type
+        // The same input value for GetMeshCoords: the same reference, or a scalar / vector / rotator of the same type
         // and bits (it reads them through AsFloat / ToInt / ToBool / AsVector3 / AsRotator), or equal strings.
-        static bool SameInput(object a, object b)
-        {
-            if (ReferenceEquals(a, b)) return true;
-            if (a is null || b is null || a.GetType() != b.GetType()) return false;
-            switch (a)
-            {
-                case float f: return BitConverter.SingleToInt32Bits(f) == BitConverter.SingleToInt32Bits((float)b);
-                case int i: return i == (int)b;
-                case bool x: return x == (bool)b;
-                case byte y: return y == (byte)b;
-                case Vector3 u:
-                    Vector3 w = (Vector3)b;
-                    return BitConverter.SingleToInt32Bits(u.x) == BitConverter.SingleToInt32Bits(w.x)
-                        && BitConverter.SingleToInt32Bits(u.y) == BitConverter.SingleToInt32Bits(w.y)
-                        && BitConverter.SingleToInt32Bits(u.z) == BitConverter.SingleToInt32Bits(w.z);
-                case UERotator r: UERotator t = (UERotator)b; return r.Pitch == t.Pitch && r.Yaw == t.Yaw && r.Roll == t.Roll;
-                case string str: return string.Equals(str, (string)b, StringComparison.Ordinal);
-                default: return false;
-            }
-        }
+        static bool SameInput(in UEVal a, in UEVal b)
+            => a.T == b.T && a.A == b.A && a.B == b.B && a.C == b.C
+               && (ReferenceEquals(a.O, b.O) || a.O is string s && b.O is string t && string.Equals(s, t, StringComparison.Ordinal));
 
         static bool SameCoords(in BrushCoords a, in BrushCoords b)
         {

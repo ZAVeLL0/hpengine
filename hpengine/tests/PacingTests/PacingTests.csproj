@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="*.cs" />
     <Compile Include="../../FramePacing.cs" Link="FramePacing.cs" />
+    <Compile Include="../../PlayCollect.cs" Link="PlayCollect.cs" />
     <Compile Include="../../GamescopeRate.cs" Link="GamescopeRate.cs" />
   </ItemGroup>
   <ItemGroup>

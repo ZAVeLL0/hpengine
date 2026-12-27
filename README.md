@@ -44,8 +44,8 @@ launcher: [docs/install.md](docs/install.md).
 
 | system | status |
 |---|---|
-| macOS, Apple Silicon | developed and played on |
-| macOS, Intel | universal launcher; untested on a real Intel Mac |
+| macOS 14 or newer, Apple Silicon | developed and played on |
+| macOS 14 or newer, Intel | universal launcher; untested on a real Intel Mac |
 | Windows x64 | supported (D3D12) |
 | Linux x64 / Steam Deck | supported, natively on the Deck (no Proton; Vulkan) |
 

@@ -728,17 +728,18 @@ namespace HPEngine
         public void UpdateTiles(LightmapAtlas atlas, LevelSurfLightmapRuntime lm, bool moverAtlas = false)
             => UpdateTiles(atlas, lm?.Tiles, moverAtlas);
 
+        readonly List<(int x, int y, int w, int h)> _tileRegions = new(), _tileBands = new();
         public void UpdateTiles(LightmapAtlas atlas, IReadOnlyList<LevelSurfLightmapRuntime.Tile> list, bool moverAtlas)
         {
             TilesLastFrame = 0;
             if (list is null || list.Count == 0) return;
-            var regions = new List<(int x, int y, int w, int h)>();
+            List<(int x, int y, int w, int h)> regions = _tileRegions, bands = _tileBands;   // this call's scratch (window thread)
+            regions.Clear(); bands.Clear();
             int total = 0;
             foreach (var t in list)
                 if (atlas.Write(t, out int x0, out int y0, out int w, out int h)) { regions.Add((x0, y0, w, h)); total += w * h * 4; }
             if (total == 0) return;
             TilesLastFrame = regions.Count;
-            var bands = new List<(int x, int y, int w, int h)>();
             foreach (var region in regions)
             {
                 var r = region;

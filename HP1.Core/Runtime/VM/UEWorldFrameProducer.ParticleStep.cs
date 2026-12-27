@@ -601,7 +601,7 @@ namespace HP1.UEScript
             // ported: DECISIONS.md "SwARc findings: light tags".
             if (s.Particles.Count != 0 && fx.GetZ("bUnlit"))
                 fx.Props.Put("LightColor", new UEPlane(1f, 1f, 1f, 1f));
-            var kept = new List<(Particle, float)>();
+            var kept = new List<(Particle, float)>(s.Particles.Count);
             int prim = fx.GetI(PK.RenderPrimitive);
             // DrawParticleSystem's switch ([HP1 0x10b15910] [HP2 0x10b15120]: `cmp eax, 4; ja` — no drawer above 4) gives
             // RenderPrimitive 4 the three-face drawer FUN_10b194c0 [HP1 0x10b194c0] [HP2 0x10b18cb0], not ported. No shipped
