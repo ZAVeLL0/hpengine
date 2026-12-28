@@ -1,0 +1,49 @@
+name: Build HPEngine iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare iOS SDK and SDL
+        run: |
+          HPENGINE_IOS_BOOTSTRAP=1 sh hpengine/ios/build-simulator.sh
+
+      - name: Build for iPhone
+        shell: bash
+        run: |
+          export DOTNET_ROOT="$PWD/.artifacts/ios-simulator/dotnet"
+          export PATH="$DOTNET_ROOT:$PATH"
+
+          SDL=$(find "$PWD" -type d -name SDL3.xcframework -print -quit)
+          test -n "$SDL"
+
+          dotnet build hpengine/HPEngine.csproj \
+            -c Release \
+            -r ios-arm64 \
+            -p:BuildForIos=true \
+            -p:SdlIosFramework="$SDL" \
+            -p:EnableCodeSigning=false
+
+      - name: Package IPA
+        run: |
+          APP=$(find hpengine/bin -type d \
+            -path "*/ios-arm64/*" \
+            -name "*.app" -print -quit)
+
+          test -n "$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry HPEngine-iOS.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: HPEngine-iOS
+          path: HPEngine-iOS.ipa
