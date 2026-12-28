@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.6 — 2026-12-28
+
+Fixed:
+
+- Chamber of Secrets: the game can be installed from a disc on Linux and Steam Deck. Setup stopped with "Could not read the
+  InstallShield cabinet data1.hdr: Could not find file ..." (#48).
+
 ## 1.5.5 — 2026-12-28
 
 Fixed:

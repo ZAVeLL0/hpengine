@@ -98,6 +98,7 @@ static class InstallShield
         for (int i = 0; i < fileCount; i++) fds[i] = Read(i);
         var written = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);   // path -> from a language group
         var tops = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // install layout: first case of each top directory
+        var cased = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // a path in any case -> as first written
         if (language is not null && major < 6) throw new InvalidDataException("the install layout needs InstallShield 6 or later");
         int count = 0;
         for (int g = 0; g < 71; g++)   // MAX_FILE_GROUP_COUNT offsets at descriptor + 0x3e, each a linked list
@@ -125,7 +126,10 @@ static class InstallShield
                 {
                     var f = fds[i];
                     if ((f.Flags & Invalid) != 0 || f.NameOffset == 0 || f.DataOffset == 0) continue;   // unshield_file_is_valid
-                    string rel = SafeRelative(group, Str(table + (long)Table(f.DirIndex)), Str(table + (long)f.NameOffset));
+                    // One file per path in any case, as Windows gives the setup: the first spelling of every folder and file
+                    // name stays (the Dutch HP2 disc's language group names System\Default.ini, its base group
+                    // System\default.ini: on a case-sensitive file system the second was looked for beside the first, #48).
+                    string rel = FirstCase(SafeRelative(group, Str(table + (long)Table(f.DirIndex)), Str(table + (long)f.NameOffset)));
                     int src = (f.LinkFlags & LinkPrev) != 0 ? (int)f.LinkPrevious : (int)i;
                     string target = Path.Combine(outDir, rel), tmp = target + ".hp1part";
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -147,6 +151,18 @@ static class InstallShield
                 }
             }
         return count;
+
+        string FirstCase(string rel)
+        {
+            string path = "";
+            foreach (string part in rel.Split(Path.DirectorySeparatorChar))
+            {
+                string key = path.Length == 0 ? part : path + Path.DirectorySeparatorChar + part;
+                if (!cased.TryGetValue(key, out string first)) cased[key] = first = key;
+                path = first;
+            }
+            return path;
+        }
 
         void Save(int index, Fd f, string path)
         {
