@@ -5,10 +5,11 @@ as a checklist. For the map of the code, read [Architecture](architecture.md).
 
 ## What HPEngine is
 
-HPEngine runs the 2001 PC game Harry Potter and the Philosopher's Stone / Sorcerer's Stone (Unreal Engine 1) on new
-code. Core (`HP1.Core/`) executes the game's original UnrealScript bytecode and C# ports of the original engine's
-native functions. The frontend (`hpengine/`) draws, plays sound and passes input. The launcher (`launcher/`) installs
-and starts the game. The repository contains nothing of the game: it reads a copy the player owns.
+HPEngine runs the first three Harry Potter PC games (2001-2004; Unreal Engine 1 and 2) on new code: Philosopher's Stone /
+Sorcerer's Stone, Chamber of Secrets and Prisoner of Azkaban. Core (`HP1.Core/`) executes the games' original UnrealScript
+bytecode and C# ports of the original engines' native functions. The frontend (`hpengine/`) draws, plays sound and passes
+input. The launcher (`launcher/`) installs and starts the games. The repository contains nothing of the games: it reads a
+copy the player owns.
 
 **The one principle: behaviour matches the original game, proven against the original binaries.** A deliberate
 difference is allowed only when it is better for the player, agreed with the maintainer and marked "not original".

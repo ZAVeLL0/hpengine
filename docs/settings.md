@@ -22,7 +22,7 @@
 
   Chamber of Secrets (HP2) differs: A also does the broom action; B skips a cut-scene; **Back / View** opens the map;
   the d-pad picks the duel spell (Left Rictusempra, Down Mimblewimble, Right Expelliarmus; Up drinks Wiggenweld and, in a duel, cycles the spell); the left
-  stick also steers spell lessons.
+  stick strafes left and right (the right stick turns); the left stick and the d-pad also trace spell lessons.
 
   With a gamepad in use, **Options → Controls** shows the gamepad's buttons under their own names (Xbox, PlayStation
   or Nintendo) and binds gamepad buttons; with the keyboard it is the original page. A button you bind stops doing
@@ -49,10 +49,15 @@ Optional keys in the `[HPEngine]` section of `<game folder>/HPEngineData/Default
 | `UIScaleStep` | `0` | the Interface Size choice above (`-1`, `0`, `1`; saved by the menu) |
 | `SmoothMotion` | `True` | `False`: no interpolated frames between game ticks, one frame per tick |
 | `Anisotropy` | `16` | anisotropic texture filtering, `0` or `1` turns it off |
-| `GamepadLookSpeed` | `24` (HP2 `72`) | right stick speed at full tilt, pixels per 1/60 s (camera; the menu cursor moves 8 at the default), before the Sensitivity slider |
+| `GamepadLookSpeed` | `24` (HP2 `72`, HP3 `32`) | right stick speed at full tilt, pixels per 1/60 s (camera; the menu cursor moves 8 at the default), before the Sensitivity slider |
 | `GamepadDefaults` | `True` | `False`: no default gamepad bindings, only the ones you bind |
+| `Msaa` | `8` | Harry Potter 1 and 2, Improved graphics: anti-aliasing samples of the 3D world, `1`, `2`, `4` or `8` (lowered to what the graphics card supports); `1` turns it off |
+| `LogicHz` | automatic | Harry Potter 1 and 2: `60` or `30` fixes the game logic rate; without the key it is 60 ticks a second, or 30 on a machine that cannot keep up with 60 |
+| `MoveWhileCasting` | `True` | Harry Potter 2: the Move While Casting box in Options (saved by the menu); `False` is the original's rule |
 
-**Harry Potter 3.** The same pad defaults apply where the game has the action (A jumps, left trigger jumps too); the
+**Harry Potter 3.** Pad defaults: the left stick moves and strafes, the right stick turns the camera, A and the left
+trigger jump, X and the right trigger cast, B uses and skips a cut-scene, LB walks, Back / View opens the map, Start
+opens the menu; the
 d-pad moves in menus, including the New Game and Load Game slots, steps sliders and drop-down lists, and the Controls
 page shows the pad's buttons while the pad is in use. Settings are in `HP3Data/HPEngineData/Default.ini` (location in
 [install](install.md#where-things-are)). Harry Potter 3 runs at most 90 logic ticks a second and, like Harry Potter 1
@@ -64,8 +69,8 @@ per tick instead:
 SmoothMotion=False
 ```
 
-Only `True` turns it on in Harry Potter 3 (in the first two games the default is on). It draws the frames between ticks
-(camera, characters, shadows, particles, lights; cut-scene camera cuts stay cuts) and changes nothing in the game logic.
+Smooth motion draws the frames between ticks (camera, characters, shadows, particles, lights; cut-scene camera cuts stay
+cuts) and changes nothing in the game logic.
 
 Pad extras in the first two games: in Harry Potter 1 the A button turns a story-book page, and a click of the left stick
 toggles the boss fight's strafe (the original's F9 key, unbound there).

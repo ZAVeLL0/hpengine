@@ -17,7 +17,7 @@ Tests that need no game files:
 
 ## iOS
 
-Experimental: not tested or supported yet; bug reports are welcome but may wait.
+Experimental: not tested or supported; bug reports are welcome but may wait.
 
 Use .NET SDK 11.0.100 with iOS workload set 11.0.100.1 and Xcode 27.2. The `BuildForIos`
 property selects the iOS app target. The app uses the same engine and Metal shaders as the desktop builds.
@@ -70,7 +70,7 @@ cannot have them can set `CODE_SIGN_ENTITLEMENTS =` (empty) in `Signing.local.xc
 
 Copy an installed PC Harry Potter 1 folder (the folder containing `System` and `Maps`) into the app's folder
 under **On My iPhone** or **On My iPad** in Files, or drag it onto the app in Finder's file sharing (device connected
-by USB), and name it `game`. HP2 is not started by the iOS target yet.
+by USB), and name it `game`. The iOS target starts Harry Potter 1 only.
 
 ### Controls
 

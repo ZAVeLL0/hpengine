@@ -29,7 +29,8 @@ modern hardware or in rare spots. The decision numbers (D-xx) are entries of the
   `Age` near 199836 s, an increment under 1/128 s is lost to rounding, so above 128 ticks per second the flames freeze.
   By the project's estimate (the places are not listed), about 45 places in the shipped bytecode count a step per tick
   (cameras, aiming, levitation, frogs) and behave differently at other rates.
-- **Port.** Kept rate, not behaviour: game logic always ticks at 60 Hz (not original, author decision), and frames between
+- **Port.** Kept rate, not behaviour: game logic ticks at 60 Hz, or at 30 Hz on a machine that cannot keep up with 60
+  (not original, author decisions), and frames between
   ticks are interpolated for display at the monitor rate (`../hpengine/FramePacing.cs`). The 0.005 s clamp itself is ported.
 
 ## Mesh detail collapses with distance and low frame rate (D-62)
@@ -123,6 +124,19 @@ modern hardware or in rare spots. The decision numbers (D-xx) are entries of the
 - **Port.** Reproduced. The port's `FindPath` is the shipped walk; on this map it returns None from `HPath_F1`, `HPath_F2`,
   `HPath_F3`, `hpath_f0` and `HPath_A0`, and returns `baseStation1` only from `HPath_A3`.
 
+## Peeves gets stuck in a wall during the Lev_Tut3b fight
+
+- **Symptom.** During the first fight Peeves stops inside a wall, flies on the spot and spells do nothing to him.
+- **Cause.** `tut3Peeves.attackHarry.Tick` drifts him with `SetLocation`, and his mesh collision box grows when he turns,
+  so he can end up overlapping the world. Inside a wall every sweep hits at time 0, and state `patrol`'s `MoveTo` loop
+  never ends. The US 1.53 and UK 1.1 scripts are alike. That the original sticks is very likely, not proven: in two
+  stuck port runs all 1202 world sweeps give the same answer in the original's `UModel::LineCheck`, but the running
+  original was not observed stuck.
+- **Port.** Fixed, not original (author decision 2026-12-26): in `patrol`, when a physics step neither moved nor turned
+  him and his box overlaps the world, he is put on the free point of his way nearest to him (the engine's own `FindSpot`
+  at the path node and a sweep back to him). It is a visible jump. Port:
+  `../HP1.Core/Runtime/VM/UEPortScriptOverrides.cs` (`PeevesOutOfWall`).
+
 ## Data that contradicts itself or is empty
 
 - **Empty recording.** `HPSounds.critters_sfx.critters.pig_squeal1` has no audio data; `FSoundData::GetPeriod` returns 0.0
@@ -188,6 +202,17 @@ port runs the shipped logic unchanged and reproduces the fault, except where the
 - **Cause.** The door's trigger reacts to a touch followed at once by an untouch (Harry's step ends within two units of it)
   and drops the next touch that comes within its default 0.01 s re-trigger delay; at 100 ticks a second or more that
   happens on every approach.
-- **Port.** Logic is capped at 90 ticks a second (not original), where it works. Portraits with a longer re-trigger delay
-  (0.5 and 1.5 s) fail on some straight approaches at any rate in the original too; the port keeps that: walk out and in
-  again.
+- **Port.** Logic is capped at 90 ticks a second (not original), where it works. The bought-password portraits, with
+  their longer re-trigger delay (0.5 and 1.5 s), fail in the original at any rate: about half of the straight approaches
+  at 60 ticks a second. Fixed, not original (author decision 2026-12-16): a touch and the untouch that ends it in the
+  same move are not delivered to such a portrait, so the next real touch opens the door. Port:
+  `../HP1.Core/Runtime/VM/UEPortScriptOverrides.cs` (`Hp3PortraitTouch`, `Hp3PortraitUnTouch`).
+
+## Harry Potter 3: a student without a body stops the game
+
+- **Symptom.** In the Hogwarts grounds the game dies, and a save made just before dies the same way on load.
+- **Cause.** Shipped script and data. A student spawner moves a new student to a route point the camera does not see;
+  when that point lies inside a despawner, the student is destroyed at once, and the spawner still gives it an AI
+  controller. `AController::execMoveToward` [HP3 0x10402e00] then reads through the missing Pawn (0x10402e8e).
+- **Port.** Fixed, not original (author decision 2026-12-24): a controller that is not a player and calls `MoveToward`
+  without a Pawn is destroyed, as `Controller.PawnDied` would, so the game and the save go on.

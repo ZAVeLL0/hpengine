@@ -1,6 +1,6 @@
 # Game editions and how they differ
 
-## Supported retail editions (1.3.0), all three games
+## Supported retail editions, all three games
 
 The launcher recognises these discs (and copies installed from them), installs the language you choose and prints no
 warning. "Languages" are the ones the disc itself offers. You need your own copy; HPEngine contains none of the games' files.
@@ -47,14 +47,15 @@ warning. "Languages" are the ones the disc itself offers. You need your own copy
 
 **Not supported yet**
 
-- Thai. The only Harry Potter 2 Thai dump we could find is damaged (files do not unpack). The Harry Potter 1 Thai disc
+- Thai. The only Harry Potter 2 Thai dump I could find is damaged (files do not unpack). The Harry Potter 1 Thai disc
   installs as a known edition, but its text needs Thai shaping and a Thai font, so it is drawn as boxes; not supported.
 - Console discs. A Harry Potter 2 image listed as "(Europe) (En,Fr,De)" in some collections is the PlayStation game,
   not the PC one; the PC disc is the EN-FR-DE-NL one above.
 - Fan patches and modified re-releases install and run, but are classified "modified" (see below).
 
 Japanese, Korean and Chinese text is drawn with a font of your system (not original; the original asks Windows for
-one). Prisoner of Azkaban draws Polish and Czech letters with the bundled Belleza. The launcher's own text is English.
+one). Prisoner of Azkaban draws Polish and Czech letters with the bundled Belleza. The launcher's own text is in English,
+Russian, German, Spanish, French, Italian, Polish or Portuguese, whatever the game's language.
 
 ## Harry Potter 1: how editions differ
 

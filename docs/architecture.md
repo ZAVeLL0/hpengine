@@ -7,8 +7,11 @@ code comments, but you cannot run it without the original game's binaries and th
 
 ## 1. What the program is
 
-HPEngine runs the 2001 PC game *Harry Potter and the Philosopher's Stone* (KnowWonder, Unreal Engine 1, US build 1.53)
-on new code. It consists of two halves with a strict boundary:
+HPEngine runs the first three Harry Potter PC games on new code. This map describes the first, *Harry Potter and the
+Philosopher's Stone* (KnowWonder, 2001, Unreal Engine 1, US build 1.53). Chamber of Secrets runs on the same code, with a
+branch on the game profile (`UEGameProfile`) where its engine differs. Prisoner of Azkaban (Unreal Engine 2) has files of
+its own: `UE2*.cs` and `UEHp3*.cs` in Core, `hpengine/Hp3/` in the frontend. The program consists of two halves with a
+strict boundary:
 
 - **Core** (`HP1.Core`, a .NET library) is the game. It loads the original packages (`.u` script packages, `.unr`
   maps) from the player's install, executes the original UnrealScript **bytecode** on its own virtual machine, and
@@ -125,9 +128,10 @@ self-test.
 ### Launchers (`launcher/`)
 
 `launcher/Launcher.swift` is the macOS app (adds the game, starts it, updates itself; `launcher/update_sign.swift`
-signs updates). `launcher/Desktop/` is the Windows/Linux Launcher (C#, Avalonia; the same steps, no self-update: it
-opens the release page). `launcher/HP1Setup/` is the C# installer used on all platforms: it identifies the edition by SHA-1
-(`launcher/us153.sha1`, `launcher/uk11.sha1`, `launcher/ru_ea.sha1`), unpacks installers (`InstallShield.cs`; Inno Setup
+signs updates). `launcher/Desktop/` is the Windows/Linux Launcher (C#, Avalonia; the same steps;
+`launcher/Desktop/SelfUpdate.cs` installs signed updates). `launcher/HP1Setup/` is the C# installer used on all platforms,
+for all three games: it identifies the edition by SHA-1
+(`launcher/us153.sha1`, `launcher/uk11.sha1`, `launcher/ru_ea.sha1` and the other `launcher/*.sha1` manifests), unpacks installers (`InstallShield.cs`; Inno Setup
 through the bundled innoextract from `launcher/third_party.sh`) and copies the game data into `game/`.
 
 ### Checks and tools (mostly private)
@@ -197,8 +201,8 @@ producer and consumer.
 
 ### Drawing
 
-After the tick the loop calls `Interp.Frame(previous, current, alpha, dt)` to interpolate between the last two frames
-when the display runs faster than 60 Hz (an improvement over the original, see
+After the tick the loop calls `Interp.Frame(previous, current, alpha, dt)` to interpolate between the last two ticks'
+frames at the display's rate (an improvement over the original, see
 [Differences](differences.md)), then `FrameDraws` turns the frame into GPU batches: `WorldMesh` and `LightmapAtlas` for
 BSP, `ActorBuilder` for meshes in Core's `DrawOrder`, `MoverScene`, `Sky`, sprite builders, `HudBatcher`.
 `Renderer.RenderToWindow` submits them. Nothing in this path decides visibility, order or pose: those come from Core.

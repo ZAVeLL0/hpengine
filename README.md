@@ -20,7 +20,7 @@ HPEngine is an unofficial, open-source replacement for the engine behind the fir
 (Electronic Arts; Unreal Engine 1 and 2). It contains nothing of the games: it reads the maps, scripts, textures,
 sounds and music from **a copy you own** and runs them on new code.
 
-Version **1.5.5** · [Changelog](CHANGELOG.md)
+[Changelog](CHANGELOG.md)
 
 ## Quick start
 
@@ -53,7 +53,7 @@ launcher: [docs/install.md](docs/install.md).
 language choice they offer (English, French, German, Italian, Spanish, Portuguese, Dutch, Swedish, Norwegian, Danish,
 Finnish, Polish, Czech, Russian, Japanese, Korean, Chinese); the Thai discs are not supported. Full list:
 [docs/editions.md](docs/editions.md). Any other edition just installs and plays; if you like,
-[tell us](#reporting-a-bug) how it went.
+[tell me](#reporting-a-bug) how it went.
 
 ## Highlights
 

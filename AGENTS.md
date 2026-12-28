@@ -1,8 +1,8 @@
 # Instructions for AI coding agents
 
-HPEngine runs the 2001 game Harry Potter and the Philosopher's Stone (Unreal Engine 1) on new code. Core
+HPEngine runs the first three Harry Potter PC games (2001-2004; Unreal Engine 1 and 2) on new code. Core
 (`HP1.Core/`) executes the original UnrealScript bytecode and C# ports of the original native functions; the frontend
-(`hpengine/`) only draws, plays sound and passes input. The goal is behaviour identical to the original game. Details
+(`hpengine/`) only draws, plays sound and passes input. The goal is behaviour identical to the original games. Details
 and reasons: [docs/contributing.md](docs/contributing.md); code map: [docs/architecture.md](docs/architecture.md).
 
 ## Build and test
