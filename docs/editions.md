@@ -45,7 +45,7 @@ warning. "Languages" are the ones the disc itself offers. You need your own copy
 | Japanese; Chinese (Simplified); Chinese (Traditional) | Japanese; Chinese; Chinese |
 | Russian EA release | Russian |
 
-**Not supported yet**
+**Not supported**
 
 - Thai. The only Harry Potter 2 Thai dump I could find is damaged (files do not unpack). The Harry Potter 1 Thai disc
   installs as a known edition, but its text needs Thai shaping and a Thai font, so it is drawn as boxes; not supported.
@@ -62,7 +62,7 @@ Russian, German, Spanish, French, Italian, Polish or Portuguese, whatever the ga
 Harry Potter and the Philosopher's Stone (PC, 2001) shipped in several releases whose DLLs and scripts are not identical.
 HPEngine treats **US 1.53** as the reference and identifies the install it is given from SHA-1 hashes, so that Core can select
 the matching native behaviour. UK 1.1 and the Russian EA release
-are supported but not yet proven exact; the European English release is unknown; the fan "1.55" patch and other modified copies are classified as modified.
+are supported but not yet proven exact; the fan "1.55" patch and other modified copies are classified as modified.
 The tiers below are the engine's own bookkeeping and the list of releases the port was checked against: the launcher does not
 show them. Any other release installs and runs without a label; if something does not work, it shows up in the log (and a
 port fix that finds no target in the copy's scripts is reported after the run).
@@ -74,7 +74,6 @@ port fix that finds no target in the copy's scripts is reported after the run).
 | US English 1.53 | exact | the reference every port body is checked against |
 | UK English 1.1 | supported | plays through; not proven exact (no journal of the running original for this build) |
 | Russian EA release | supported | plays through; menu text in a substitute font (not original); several native bodies not yet judged |
-| European English | unknown | no reference copy; a player is asked to send hashes (below) |
 | fan "1.55" patch, modded re-releases | modified | installed and run; the log names the differing files (author 2026-11-20: no warning in the launcher) |
 
 (`../README.md`, `../launcher/HP1Setup/Program.cs`.)
@@ -113,11 +112,8 @@ table and could not be checked against a copy; a UK 1.1 install with that execut
 
 - **UK 1.1 is a label, not a proven fact.** This build has earlier DLL stamps (2001-10-19..22 against 2001-10-31 for the
   Russian one) and language tables for English, German and French; that it is the UK 1.1 retail data is an assumption.
-- **European English** (author 2026-11-08): no copy is available. Such an install stays `Unknown` and HP1Setup prints
-  the SHA-1 of `System/HP.exe` and `System/Engine.dll` for a bug report. With a hash, one table row and one DLL comparison
-  (as below) would add it.
 - **Fan "1.55"**: README and the launcher treat it as a modification (not an official release). Two re-releases with a
-  patched HPBase.u (one Polish, one a modded English build) are recognised by name and run with the "modified" warning.
+  patched HPBase.u (one Polish, one a modded English build) are recognised by name and run without a warning in the launcher; the log names the differing files.
 
 ## UK 1.1 against US 1.53
 

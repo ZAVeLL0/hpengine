@@ -56,8 +56,7 @@ as a gamepad; started from a desktop shortcut, Steam keeps its desktop layout (t
 until you hold the **≡** (Options) button.
 
 The launcher keeps itself up to date on Windows and Linux too (signed updates only; the game data, saves and settings
-are in your user folder and stay). A 0.2.0 launcher on Windows or Linux does not update itself: download and unpack
-the new archive over it once.
+are in your user folder and stay).
 
 ## Without the launcher: Harry Potter 1 (Windows, Linux)
 

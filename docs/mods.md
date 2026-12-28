@@ -22,7 +22,7 @@ restarts its level from the beginning, with the progress you had when you entere
 the screen. A save made by 0.1.0 loads only with the mods off.
 
 Mods are experimental: a mod may not work. Small mods (changed scripts, textures, translations, single maps) are the ones to
-expect to work. Checked on 0.3.0: every map of 11 popular mods, including Restored + Free Play, loads, except two maps
+expect to work. Every map of 11 popular mods, including Restored + Free Play, loads, except two maps
 named `Entry` (they have no player start; the original stops on them too) and Sofas and Armchairs, which needs a class
 from Harry Potter 2. Mods made for the fan 1.55 may misbehave on 1.53. If a mod fails, the launcher shows the reason:
 please report it with the mod's name. Check any other bug without mods before reporting it.

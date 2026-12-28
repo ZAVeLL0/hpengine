@@ -40,10 +40,10 @@ Fixed:
   open when A is released, and closing it leaves the cursor on that setting instead of jumping to another button, such
   as Back (#40).
 - Philosopher's Stone: Peeves no longer gets stuck in a wall during the first fight with him, which left him flying on the
-  spot and immune to spells (#39). The original's scripts very likely have this too; the fix is ours.
+  spot and immune to spells (#39). The original's scripts very likely have this too; the fix is mine.
 - Philosopher's Stone and Chamber of Secrets: the rare one- or two-frame stutter a few times a minute, seen on a MacBook
   Pro at 120 Hz (#21). Memory is now cleaned up in small steps between frames, and both games use less temporary memory while
-  you play; the longest pause in our measurements is shorter in both.
+  you play; the longest pause in my measurements is shorter in both.
 - Launcher (Windows, Linux): the "setup stopped unexpectedly" message is shown in the launcher's language.
 
 Changed:
