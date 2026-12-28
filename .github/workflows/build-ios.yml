@@ -11,6 +11,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Disable server garbage collection
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          for p in Path(".").rglob("*"):
+              if p.suffix in (".csproj", ".props", ".targets"):
+                  s = p.read_text()
+                  n = re.sub(
+                      r'<ServerGarbageCollection\b[^>]*>.*?</ServerGarbageCollection>',
+                      '',
+                      s,
+                      flags=re.S
+                  )
+                  if n != s:
+                      p.write_text(n)
+                      print("Patched:", p)
+          PY
+
       - name: Prepare iOS SDK and SDL
         run: |
           HPENGINE_IOS_BOOTSTRAP=1 sh hpengine/ios/build-simulator.sh
@@ -28,6 +48,7 @@ jobs:
             -c Release \
             -r ios-arm64 \
             -p:BuildForIos=true \
+            -p:ServerGarbageCollection=false \
             -p:SdlIosFramework="$SDL" \
             -p:EnableCodeSigning=false
 
