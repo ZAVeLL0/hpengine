@@ -351,6 +351,32 @@ static class Program
                 m.Waited <= PresentClock.FullRun + 10 && m.Lost <= (PresentClock.FullRun + 10) / 10 + 2, $"{m.Waited} acquires waited, {m.Lost} frames not drawn in 10 s");
             Console.WriteLine($"  full queue, grid {phase * 1000:F1} ms into the refresh: {m.Waited} acquires waited, {m.Lost} frames not drawn in 10 s");
         }
+        // ── HP3's display clock on the same display: a frame is drawn when it is due, nothing else holds the loop ──
+        static (int Waited, int Lost, int Left) MissingHp3(double phase, int miss, double hz = 120, double build = 0.002)
+        {
+            double step = 1 / hz; var d = new DisplayClock(); var clock = new PresentClock { Asked = hz }; var vs = new VsyncModel(hz) { Miss = miss };
+            vs.Present(1.0);
+            double t = 1.0 + 0.5 / hz + phase, end = t + 10; int waited = 0, frames = 0, left = 0;
+            while (t < end)
+            {
+                if (!d.Due(t)) { t = d.Next + 0.00002; continue; }
+                d.Take(t, step);
+                t += build;
+                double w = vs.Present(t); clock.Acquired(t, t + w); t += w + 0.0003;
+                if (w > PresentClock.Held) waited++;
+                frames++;
+                if (clock.TakeFull()) { d.LeaveOut(step); left++; }
+            }
+            return (waited, (int)Math.Round(10 * hz) - frames, left);
+        }
+        foreach (double hz in new[] { 60.0, 90.0, 120.0 })
+            foreach (double phase in new[] { 0.0005, 0.003, 0.0055, 0.0065 })
+            {
+                var m = MissingHp3(phase, miss: 10, hz);
+                Check($"HP3 full queue at {hz} Hz, clock {phase * 1000:F1} ms into the refresh: left within {PresentClock.FullRun + 10} acquires",
+                    m.Waited <= PresentClock.FullRun + 10 && m.Lost <= (PresentClock.FullRun + 10) / 10 + 2, $"{m.Waited} acquires waited, {m.Lost} frames not drawn, {m.Left} steps left out in 10 s");
+                Console.WriteLine($"  HP3 full queue at {hz} Hz, clock {phase * 1000:F1} ms into the refresh: {m.Waited} acquires waited, {m.Lost} frames not drawn, {m.Left} steps left out in 10 s");
+            }
         // ── the window loop against a VSYNC display (FIFO, `images` frames queued at most; an acquire waits for the refresh that
         // frees one), wakes 0.1 ms late, one slow frame of 40 ms every 5 s that leaves the queue full: refreshes that showed a new
         // frame, and acquires that waited over half a step ──

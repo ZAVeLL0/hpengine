@@ -50,6 +50,7 @@ namespace HPEngine
         public TexLod Lod = TexLod.Client;   // Lock path for Texture Detail: mesh skin / particle / other (-1)
         public int Group = RenderRules.Actors;
         public bool AlphaTest;  // mask alpha test (RenderRules.AlphaTest): Masked, Masked+Modulated, mover batch by BSP flags
+        public bool NoPixels;   // the vertex alpha is 0 and the state reads it (ActorOpacity.NoPixels): the call is in the log, no pixel passes
         public bool NoSmooth;   // actor PF_NoSmooth (bNoSmooth): point sampling (ActorSnapshot.NoSmooth)   // frame group (RenderRules: actor ActorGroup, mover/decal WorldGroup)
         public readonly List<Vertex> Vertices;
         // Actor mesh: per vertex the frame point WITHOUT the two-sided depth bias (MakeVertex's p): the mesh face clip
@@ -477,6 +478,7 @@ namespace HPEngine
             ActorDraw d = shared
                 ? DrawFor(a.ObjectId, tex, BlendOf(fx.Mode), a.Unlit, (flags & PF_TwoSided) != 0, opacityMasked, RenderRules.ActorGroup(j.LatePass), a.NoSmooth, fx.AlphaTest, o.View)
                 : NewDraw(a.ObjectId, tex, BlendOf(fx.Mode), a.Unlit, (flags & PF_TwoSided) != 0, opacityMasked, RenderRules.ActorGroup(j.LatePass), a.NoSmooth, fx.AlphaTest, o.View);
+            d.NoPixels = HPEngine.ActorFx.ActorOpacity.NoPixels(fx, UEActorLighting.UnlitFlag(a, _viewLit) || a.MeshEnviroMap);
             if (DrawLog.Path != null && (d.LogOwner is null || !d.LogOwner.Split(',').Contains(a.Name))) d.LogOwner = d.LogOwner is null ? a.Name : d.LogOwner + "," + a.Name;
             return d;
         }

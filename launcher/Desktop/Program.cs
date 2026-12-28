@@ -21,14 +21,22 @@ public sealed class App : Application
             var defaultRoot = Path.GetDirectoryName(DataDir.Game(DataDir.Current, Environment.GetEnvironmentVariable, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
             foreach (string l in HPEngine.Packaging.DataLocation.Recover(exeDir, defaultRoot)) Console.Error.WriteLine(l);   // a move that was killed: settled before the folder is used
             var location = HPEngine.Packaging.DataLocation.Resolve(exeDir, defaultRoot);
-            if (location.Problem != null) { d.MainWindow = new DataProblemWindow(location, exeDir, defaultRoot); base.OnFrameworkInitializationCompleted(); return; }
+            if (location.Problem != null) { d.MainWindow = new DataProblemWindow(location, exeDir, defaultRoot); GiveWay(d.MainWindow, () => false); base.OnFrameworkInitializationCompleted(); return; }
             var w = new MainWindow(Path.Combine(location.Root, "game"), exeDir, Program.Version, true, location, defaultRoot);
             w.StartSlideshow();   // the framed shot advances (Shots)
             w.StartGamepad();   // the SDL3 library beside the engine (Gamepad.cs); none: mouse and keyboard only
             d.MainWindow = w;
+            GiveWay(w, () => w.Busy);
         }
         base.OnFrameworkInitializationCompleted();
     }
+
+    // A later start of the Launcher (SingleInstance): this window closes when idle.
+    static void GiveWay(Avalonia.Controls.Window w, Func<bool> busy) => Avalonia.Threading.DispatcherTimer.Run(() =>
+    {
+        if (SingleInstance.Current?.Asked(busy()) != true) return true;
+        w.Close(); return false;
+    }, TimeSpan.FromMilliseconds(200));
 }
 
 public static class Program
@@ -47,6 +55,8 @@ public static class Program
         if (args.Length == 5 && args[0] == "--apply-update") return SelfUpdate.Helper(args);   // pid, install dir, stage, launcher name (a copy of this exe in temp)
         PortableTemp(Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory, Environment.SetEnvironmentVariable);
         SelfUpdate.CleanHelpers(Path.GetTempPath(), DateTime.UtcNow);   // the helper copies earlier updates left in temp
+        SingleInstance.Current = new SingleInstance(Path.GetTempPath(), Environment.UserName);
+        if (!SingleInstance.Current.Start(SingleInstance.Wait)) return 0;   // another Launcher runs a game or an install
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

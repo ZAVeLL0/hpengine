@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.5.5 — 2026-12-28
+
+Fixed:
+
+- Philosopher's Stone and Chamber of Secrets: character shadows no longer blink, and a shadow on a moving platform moves with it.
+- Philosopher's Stone and Chamber of Secrets: the sky no longer cuts off trees and hedges in front of it, and trees and leaves
+  that the original does not show are gone.
+- Chamber of Secrets: drops no longer show over Tom Riddle in the final scene, and the ink from the diary looks as in the original.
+- Chamber of Secrets: a few stray red and blue pixels at the bottom of the loading screen are gone on wide screens.
+- Prisoner of Azkaban: frames no longer keep waiting for the display once its queue has filled up. Philosopher's Stone and
+  Chamber of Secrets already had this (#21).
+- Chamber of Secrets: a Czech copy can be installed. Setup stopped with "An item with the same key has already been added" (#44).
+- Launcher (Windows, Linux): starting the launcher a second time no longer leaves two of them running.
+
+Changed (not as in the original):
+
+- Philosopher's Stone and Chamber of Secrets: light rays, webs and ghosts are always drawn over what is behind them. In the original this
+  depends on the way you came to the level.
+- Philosopher's Stone and Chamber of Secrets: doors, stairs and platforms that move use less temporary memory.
+
 ## 1.5.4 — 2026-12-27
 
 Fixed:

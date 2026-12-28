@@ -276,6 +276,7 @@ namespace HP1.UEScript
                 if (value is not null) value.PrecacheBits = () => TextureFacts.PrecacheSnapshot;
                 // Slot textures of a drawn mesh (DrawMesh/DrawLodMesh Update each): the frame's texture uses.
                 if (value is not null) value.MeshSlotTextures = p => MeshSource?.SlotTextures(p);
+                if (value is not null) value.MeshSeeThrough = p => MeshSource?.SeeThrough(p) == true;
                 // Actors.Data[Num] for the corona block (UECoronas).
                 if (value is not null) value.ActorsDataAtNum = ActorsDataAtNum;
             }

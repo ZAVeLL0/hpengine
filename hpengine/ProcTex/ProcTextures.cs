@@ -1,6 +1,6 @@
 // ENGINE PROCEDURAL TEXTURES: fire (FireTexture) and water (WetTexture) over the Core simulation.
 //
-//   * fire: palette -> RGBA, alpha = max(r,g,b); a reference resolves by full path or by an unambiguous leaf,
+//   * fire: palette -> RGBA, alpha 0 at index 0 (as water); a reference resolves by full path or by an unambiguous leaf,
 //     an ambiguous leaf is a STOP; created with a first Tick(0); use marking; only drawn textures tick;
 //   * water: carrier by full path and by leaf, STOP on a missing source / oversized source / unseeded ring,
 //     source palette with alpha 0 at index 0, only drawn textures tick, journal;
@@ -32,6 +32,18 @@ namespace HPEngine.ProcTex
             public string Key;
             public int Width, Height;
             public byte[] Rgba;
+            // The same texels for a masked draw: D3DDrv uploads palette entry 0 as 0x00000000 there (the live original's
+            // RiddleInk surface, tools/origprobe TEXDUMP), the other entries opaque. Made on first use, then kept with Rgba.
+            byte[] _maskedRgba;
+            public byte[] MaskedRgba { get { if (_maskedRgba is null) { _maskedRgba = new byte[Rgba.Length]; FillMasked(); } return _maskedRgba; } }
+            internal void FillMasked()
+            {
+                if (_maskedRgba is null) return;
+                byte[] m = Mip;
+                Buffer.BlockCopy(Rgba, 0, _maskedRgba, 0, Rgba.Length);
+                for (int i = 0; i < m.Length; i++)
+                    if (m[i] == 0) _maskedRgba[i * 4] = _maskedRgba[i * 4 + 1] = _maskedRgba[i * 4 + 2] = _maskedRgba[i * 4 + 3] = 0;
+            }
             public int Version;              // grows when RGBA is recomputed with DIFFERENT content
             public int UploadedVersion;      // set by the renderer after upload (MarkUploaded)
             public int Ticks;                // simulation Tick calls
@@ -170,7 +182,7 @@ namespace HPEngine.ProcTex
             {
                 byte r = d.Palette[i * 3], g = d.Palette[i * 3 + 1], b = d.Palette[i * 3 + 2];
                 pal[i * 4] = r; pal[i * 4 + 1] = g; pal[i * 4 + 2] = b;
-                pal[i * 4 + 3] = Math.Max(r, Math.Max(g, b));   // brightness -> alpha
+                pal[i * 4 + 3] = (byte)(i == 0 ? 0 : 255);                 // index 0 transparent
             }
             e = new Entry { Key = key, Width = d.USize, Height = d.VSize, Fire = core, PaletteRgba = pal,
                             Rgba = new byte[d.USize * d.VSize * 4] };
@@ -321,6 +333,7 @@ namespace HPEngine.ProcTex
                 int c = m[i] * 4, o = i * 4;
                 rgba[o] = pal[c]; rgba[o + 1] = pal[c + 1]; rgba[o + 2] = pal[c + 2]; rgba[o + 3] = pal[c + 3];
             }
+            e.FillMasked();
             e.Version++;
         }
 

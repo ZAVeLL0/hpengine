@@ -79,6 +79,13 @@ namespace HPEngine.ActorFx
         // Vertex alpha. Pixel: alpha = texel.a · VertexAlpha.
         public static float VertexAlpha(float opacity) => opacity < 1f ? opacity : 1f;
 
+        // PF_Unlit and PF_Environment triangles get their colour written over with alpha 0 (FUN_10b0d3c0 [HP1 0x10b0d3c0,
+        // the alpha at 0x10b0d62e..0x10b0d670] [HP2 0x10b0cfdc..0x10b0d01e], the PF_Environment case above it); the texture stage
+        // multiplies the texel's alpha by it, so a masked slot fails the alpha test (> 127) and an alpha-blended one adds
+        // nothing: no pixel, no depth. Opaque, translucent and modulated states do not read the alpha.
+        // Live: Adv8Forest FirTreeThick0, HP1 Lev2_Inc_A/B, Lev2_HogFront, Lev2_fire1 (diffuse 00808080, at1 aref127 af5).
+        public static bool NoPixels(in ActorFxBlend fx, bool zeroAlpha) => zeroAlpha && (fx.AlphaTest || fx.Mode == ActorFxBlendMode.AlphaBlend);
+
         // With opacityPalette: palette RGBA as is, alpha = the palette entry's alpha
         // (D3DDrv P8->8888, FUN_10002490); with masked, entry 0 = (0,0,0,0).
         // masked = slot mask (Resolve) OR the texture's own bMasked (`masked || cd.Masked`).

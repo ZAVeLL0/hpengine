@@ -474,6 +474,7 @@ namespace HP1.UEScript
         // updated at most once per tick however many frames see it (a repeated Update(0) in the same tick gives dt = 0).
         // Sprites are not interleaved into surface list 2 (RenderDrawOrder): only the call order between emitters depends
         // on it (the render rand() stream). shadowsOn — _shadowBlockers is empty.
+        readonly HashSet<int> _seeThrough = new();   // one frame's drawn meshes with a part that writes no depth (UESpriteSort.SeeThroughOrder)
         List<UEObject> DirectRenderStep(UEObject player, UEInterpreter interp,
             int frameX, int frameY, float fov, IEnumerable<UEObject> actors, bool shadowsOn)
         {
@@ -529,10 +530,14 @@ namespace HP1.UEScript
                 Hp2RenderSlotGameWrite();
                 List<int> seq = drawOrder[viewIndex[f] + 1] = new List<int>(order.Count);
                 var inSeq = new HashSet<int>();
-                void Drew(int id) { if (inSeq.Add(id)) seq.Add(id); }
+                UEObject drawing = null;                       // the sprite's actor (a weapon: its pawn)
+                var drewBy = new List<UEObject>(order.Count);   // seq's actors
+                _seeThrough.Clear();
+                void Drew(int id) { if (inSeq.Add(id)) { seq.Add(id); drewBy.Add(drawing); } }
                 foreach (UESprite sp in order)
                 {
                     UEObject a = sp.Actor;
+                    drawing = a;
                     // Every frame draws its own sprite list; the actor's membership in each frame that drew it.
                     if (!_actorViews.TryGetValue(a.ObjectId, out var inViews)) _actorViews[a.ObjectId] = inViews = new List<int>();
                     inViews.Add(viewIndex[f]);
@@ -578,12 +583,14 @@ namespace HP1.UEScript
                         foreach (MeshPose p in poses)
                         {
                             Drew(p.ObjectId);
+                            if (!p.LatePass && (a.GetI(PK.Style) == 4 || MeshSeeThrough?.Invoke(p.MeshPath) == true)) _seeThrough.Add(p.ObjectId);
                             meshDraws.Add((viewIndex[f], p));
                             if (p.Weapon && !weaponOf.Contains((p.ObjectId, a.ObjectId))) weaponOf.Add((p.ObjectId, a.ObjectId));
                         }
                         if (once.Add(a)) { DirectMeshes++; if (child) DirectChildMeshes++; }
                     }
                 }
+                if (!spanBased) { UESpriteSort.SeeThroughOrder(seq, drewBy, f, _seeThrough); UESpriteSort.FadedActorOrder(seq, drewBy, f); }
                 // Corona block at the end of every DrawFrame (Render.dll 0x10b26742..0x10b26e0f); UECoronas gates it.
                 if (CoronaLineClear is null || CoronaActorsByExport is null || (EnhancedVisuals && CoronaPawnClear is null))
                     throw new InvalidOperationException("DrawFrame coronas: line check / export index not bound to the producer");

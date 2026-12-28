@@ -472,7 +472,7 @@ namespace HPEngine
             if (!_textures.TryGetValue(key, out nint t))
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); _texGpuTicks = 0;
-                var pt = LoadProc(path);
+                var pt = LoadProc(path, variant is TexDraw.Masked or TexDraw.OpacityMasked);
                 t = pt != null ? (nint)pt : (nint)LoadTexture(_src, path, variant, mip); _textures[key] = t;
                 _texturePaths.Add(path);
                 HP1.UEScript.UESlow.Note(_texGpuTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency > 2 ? "textures (slow upload)" : pt != null ? "procedural textures" : "textures", key, t0);
@@ -788,7 +788,7 @@ namespace HPEngine
         SDL_GPUBuffer* _dvb, _dib;
         uint _dvbCap, _dibCap;
         // frag: fragment mode (classic.hlsl mode.x); fog: vertex fog admission (uvoff.z).
-        readonly List<(uint first, uint count, nint tex, int mode, int frag, bool mover, float ou, float ov, bool cull, bool fog, int group, bool noSmooth, bool alphaTest, int mirror, int polyFlags, int frameView, int actorId, int moverFog)> _actorDraws = new();
+        readonly List<(uint first, uint count, nint tex, int mode, int frag, bool mover, float ou, float ov, bool cull, bool fog, int group, bool noSmooth, bool alphaTest, int mirror, int polyFlags, int frameView, int actorId, int moverFog, bool noPixels)> _actorDraws = new();
         Vertex[] _dynV = Array.Empty<Vertex>();
         uint[] _dynI = Array.Empty<uint>();
         UETextureSource _src;
@@ -885,7 +885,7 @@ namespace HPEngine
                 { _meshFirst.Add((uint)oi); d.Points.CopyTo(_dynP, ov); }
                 _actorDraws.Add(((uint)oi, (uint)d.Indices.Count, t, mode, frag, d.MoverAtlas, d.UvOffU, d.UvOffV, !d.TwoSided && d.WorldMode < 0, fog, d.Group, d.NoSmooth, d.AlphaTest,
                     d.MirrorPlane >= 0 ? _levelMirrors + d.MirrorPlane : -1, d.PolyFlags, d.FrameView, d.WorldMode < 0 ? d.ActorId : -1,
-                    (d.NoFogFold ? 1 : 0) | (d.FogPass ? 2 : 0)));
+                    (d.NoFogFold ? 1 : 0) | (d.FogPass ? 2 : 0), d.NoPixels));
                 ov += d.Vertices.Count; oi += d.Indices.Count;
             }
             _dynVCount = ov; _dynICount = oi;
@@ -906,7 +906,7 @@ namespace HPEngine
             SDL_GPUBlendFactor.SDL_GPU_BLENDFACTOR_DST_COLOR => "DESTCOLOR",
             _ => f.ToString(),
         };
-        readonly List<(uint first, uint count, nint tex, int mode, int frag, bool mover, float ou, float ov, bool cull, bool fog, int group, bool noSmooth, bool alphaTest, int mirror, int polyFlags, int frameView, int actorId, int moverFog)> _actorScratch = new();
+        readonly List<(uint first, uint count, nint tex, int mode, int frag, bool mover, float ou, float ov, bool cull, bool fog, int group, bool noSmooth, bool alphaTest, int mirror, int polyFlags, int frameView, int actorId, int moverFog, bool noPixels)> _actorScratch = new();
         int _dynVCount, _dynICount;
         readonly Dictionary<uint, ActorDraw> _logSrc = new();   // DrawLog: batch by index offset
         List<(float, float, float, float, float, float)> DynVerts(uint first, uint count)
@@ -1263,6 +1263,7 @@ namespace HPEngine
         // (movers and decals in world groups, actors in their own).
         void DrawGroups(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, float* fu, SDL_GPUTextureSamplerBinding* samplers)
         {
+            DrawWorld(cmd, pass, fu, samplers, SkyWindows);
             for (int g = 0; g < RenderRules.Groups; g++)
             {
                 DrawWorld(cmd, pass, fu, samplers, g);
@@ -1324,6 +1325,7 @@ namespace HPEngine
                 var (first, count) = _clipped.TryGetValue(d.first, out var cr) ? cr : (d.first, d.count);
                 if (count == 0) continue;   // every face clipped away (SdlMeshClip): the original sends no call
                 if (DrawLog.On && _logSrc.GetValueOrDefault(d.first) is { } ld) DrawLog.Draw(ld.LogKind ?? "MESH", d.group, pidx, d.alphaTest, d.polyFlags, ld.Texture, ld.LogOwner, null, count, DrawLog.Geom(_curView == 0 ? _rows : _viewRows, DynVerts(first, count), pidx / Modes) + (ld.LogFog is null ? "" : "\tfogown=" + ld.LogFog));
+                if (d.noPixels) continue;
                 SDL_DrawGPUIndexedPrimitives(pass, count, 1, first, 0, 0);
                 if ((d.moverFog & 2) == 0) continue;
                 // The fog map pass right after the surface, SetBlending(0x10000000) = ONE/INVSRCALPHA (D3DDrv.dll.c:6258-6265), as
@@ -1403,7 +1405,11 @@ namespace HPEngine
             return SDL_BeginGPURenderPass(cmd, &color, 1, &depth);
         }
 
-        // The view's world batches of one frame group: only Core's drawn nodes (BuildWorldIndices), no culling.
+        // The sky windows of a view before all its groups, without Z write: the sky child frame draws first and its DrawFrame ends
+        // with RenDev->ClearZ (Render.dll.c:1801-1816), and a PF_FakeBackdrop surface leaves no draw record of its own
+        // (OccludeBsp, Render.dll.c:6010-6103), so the sky has no depth and whatever reaches past the window is drawn over it.
+        const int SkyWindows = -1;
+        // The view's world batches of one frame group (or the sky windows): only Core's drawn nodes (BuildWorldIndices), no culling.
         void DrawWorld(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, float* fu, SDL_GPUTextureSamplerBinding* samplers, int group)
         {
             if (_wIdx.Count == 0) return;
@@ -1416,7 +1422,8 @@ namespace HPEngine
             {
                 var (b, tex0) = _draws[di];
                 nint tex = _animTex[di] != 0 ? _animTex[di] : tex0;
-                if (b.Group != group) continue;
+                bool skyWindow = b.Backdrop && b.WarpPortal < 0 && b.MirrorPlane < 0 && ChildOf(KindSky, 0) >= 0;
+                if (group == SkyWindows ? !skyWindow : skyWindow || b.Group != group) continue;
                 var (first, count) = _range[_curView * _draws.Count + di];
                 if (count == 0) { DrawLumos(cmd, pass, fu, samplers, di, b, tex, ref bound); continue; }
                 // Warp portal: only with a child view, its target colour with Z write (PF_Invisible|PF_Occlude in D3DDrv is
@@ -1434,7 +1441,7 @@ namespace HPEngine
                     if (!refl && child >= 0 && (b.WarpPortal >= 0 || b.Backdrop || !RenderRules.MirrorSurfaceDrawn(b.PolyFlags))) break;
                     if (refl) _sampledViews.Add(child);
                     nint t = refl ? (nint)_viewRt[child] : tex;
-                    int mode = refl ? 0 : b.Backdrop ? 5 : (int)b.Blend;
+                    int mode = skyWindow ? 6 : refl ? 0 : b.Backdrop ? 5 : (int)b.Blend;   // 6: SRCALPHA/INVSRCALPHA, the window's alpha is 1 (classic.hlsl): opaque without Z write
                     int pidx = mode;   // CULLMODE NONE (D3DDrv): OccludeBsp chose the side
                     if (pidx != bound) { SDL_BindGPUGraphicsPipeline(pass, _pipe[pidx]); bound = pidx; }
                     // Lightmap whenever Core gave the surface one, any blend: Render DrawFrame gates SetupForSurf on iLightMap/RendMap/

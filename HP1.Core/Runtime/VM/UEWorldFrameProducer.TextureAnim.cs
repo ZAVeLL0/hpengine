@@ -18,6 +18,7 @@ namespace HP1.UEScript
         Dictionary<string, string> _textureFrames = new(StringComparer.OrdinalIgnoreCase);
         // UEMeshSource.SlotTextures (UELevelRuntime.FrameProducer): the mesh's Textures, one entry per slot.
         public Func<string, string[]> MeshSlotTextures;
+        public Func<string, bool> MeshSeeThrough;   // UEMeshSource.SeeThrough
 
         internal UETextureAnim TextureAnim
             => _textureAnim ??= new UETextureAnim(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(_systemDir)));

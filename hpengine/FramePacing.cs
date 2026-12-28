@@ -91,8 +91,10 @@ namespace HPEngine
         {
             if (!Interpolates || double.IsNegativeInfinity(_lastRender)) return now;
             double due = _lastRender + RenderStep * (1 + Slack);
-            return now - due < RenderStep / 2 ? due : now;
+            return OnGrid(due, now, RenderStep);
         }
+        // The grid's rule, shared with HP3's display clock (DisplayClock): under half a step late the grid point, else `now`.
+        public static double OnGrid(double due, double now, double step) => now - due < step / 2 ? due : now;
         // The grid time of the next frame to be drawn: the due one's, else the point after the last frame's.
         public double NextFrameTime(double now) => !Interpolates || RenderDue(now) ? FrameTime(now) : _lastRender + RenderStep * (1 + Slack);
         public void RenderDone(double now, bool held = false)
@@ -245,6 +247,24 @@ namespace HPEngine
             game = Math.Clamp(g, _t0, _t1);
             return (float)Math.Clamp((g - _t0) / (_t1 - _t0), 0, 1);
         }
+    }
+
+    // HP3's DISPLAY CLOCK while it interpolates (Hp3Game.ShowSlots; NOT ORIGINAL, render scheduling only): the time of the next
+    // display frame, on the same grid as HP1/HP2's frames (FramePacer, "THE FRAME GRID" and "THE GRID YIELDS"). Until 1.5.5
+    // it ran at exactly the refresh, kept its phase and never emptied a full swapchain queue (issue #21, HP3 at 120 Hz).
+    public sealed class DisplayClock
+    {
+        public double Next = double.NaN;   // NaN: not started, the next frame is due at once
+        public bool Due(double now) => double.IsNaN(Next) || now >= Next;
+        // the display time of the frame drawn at `now`; the next one is due a step (plus Slack) after it
+        public double Take(double now, double step)
+        {
+            double w = double.IsNaN(Next) ? now : FramePacer.OnGrid(Next, now, step);
+            Next = w + step * (1 + FramePacer.Slack);
+            return w;
+        }
+        // the full queue (PresentClock.TakeFull): one step is left out
+        public void LeaveOut(double step) => Next += step;
     }
 
     // HPENGINE_TEST_VSYNC=<Hz> (a test hook for hidden runs, which have no swapchain; inert unset): a model of a VSYNC swapchain
@@ -704,8 +724,10 @@ namespace HPEngine
         // ActorShadow.Update from SetupDynamics), so the shadow follows its owner. A record on the same surface in both ticks
         // is interpolated piece by piece: a piece with the same node, view and point count is lerped point by point with
         // its U/V (a piece is the record's rectangle clipped by fixed polygon edges, so its points move linearly while the
-        // rectangle moves); another piece of that record (its clip changed) is moved by the record's step d =
-        // lerp(prev, cur, t) - cur of the record centre (Base + (V0 + V2) / 2), projected on the record's plane. A record
+        // rectangle moves). The clipper's first corner changes between ticks, so the corners are paired by place
+        // (CornerShift), not by index, and a blend that folds the piece is refused (Folds). Another piece of that record (its
+        // clip changed) is moved by the record's step d = lerp(prev, cur, t) - cur of the record centre (Base + (V0 + V2) / 2)
+        // along the record's plane, and by the step of the surface itself (Base) across it: a mover's surface moves. A record
         // with no counterpart on its surface, or a cut, stays the current tick's. α = 1 is the tick's frame untouched.
         // ponytail: a record that appears or vanishes between the ticks (the decal crossing onto another surface, a
         // MultiDecalLevel neighbour) is drawn as the tick's — its in-between part (at most one tick's step wide) is only
@@ -746,6 +768,7 @@ namespace HPEngine
                 UEVector a = Centre(p), b = Centre(c), n = c.Normal;
                 var d = new UEVector((a.x - b.x) * (1f - t), (a.y - b.y) * (1f - t), (a.z - b.z) * (1f - t));
                 float nn = n.x * n.x + n.y * n.y + n.z * n.z, k = nn > 0f ? (d.x * n.x + d.y * n.y + d.z * n.z) / nn : 0f;
+                if (nn > 0f) k -= ((p.Base.x - c.Base.x) * n.x + (p.Base.y - c.Base.y) * n.y + (p.Base.z - c.Base.z) * n.z) * (1f - t) / nn;
                 d = new UEVector(d.x - n.x * k, d.y - n.y * k, d.z - n.z * k);
                 DecalPiece[] old = p.Pieces;
                 var pieces = new DecalPiece[c.Pieces.Length];
@@ -759,10 +782,14 @@ namespace HPEngine
                     {
                         DecalPiece o = old[j];
                         float[] u = new float[m], v = new float[m];
+                        int s = CornerShift(o.Points, pc.Points);
                         for (int q = 0; q < m; q++)
-                        { pts[q] = Lerp(o.Points[q], pc.Points[q], t); u[q] = Lerp(o.U[q], pc.U[q], t); v[q] = Lerp(o.V[q], pc.V[q], t); }
-                        pieces[j] = new DecalPiece(pc.Node, pts, u, v, pc.View);
-                        continue;
+                        {
+                            int w = (q + s) % m;
+                            pts[q] = Lerp(o.Points[w], pc.Points[q], t); u[q] = Lerp(o.U[w], pc.U[q], t); v[q] = Lerp(o.V[w], pc.V[q], t);
+                        }
+                        if (!Folds(Area(o.Points, n), Area(pc.Points, n), Area(pts, n)) && !Folds(Area(o.U, o.V), Area(pc.U, pc.V), Area(u, v)))
+                        { pieces[j] = new DecalPiece(pc.Node, pts, u, v, pc.View); continue; }
                     }
                     for (int q = 0; q < m; q++) pts[q] = new UEVector(pc.Points[q].x + d.x, pc.Points[q].y + d.y, pc.Points[q].z + d.z);
                     pieces[j] = new DecalPiece(pc.Node, pts, pc.U, pc.V, pc.View);
@@ -772,6 +799,43 @@ namespace HPEngine
             }
             return r;
         }
+        // The rotation of the previous tick's corner list that brings its corners closest to the current tick's.
+        static int CornerShift(UEVector[] prev, UEVector[] cur)
+        {
+            int m = cur.Length, best = 0; float bestSum = float.MaxValue;
+            for (int s = 0; s < m; s++)
+            {
+                float sum = 0f;
+                for (int q = 0; q < m && sum < bestSum; q++)
+                {
+                    UEVector a = prev[(q + s) % m], b = cur[q];
+                    float x = a.x - b.x, y = a.y - b.y, z = a.z - b.z;
+                    sum += x * x + y * y + z * z;
+                }
+                if (sum < bestSum) { bestSum = sum; best = s; }
+            }
+            return best;
+        }
+        // Signed areas (times a constant): of a piece seen along its normal, of its texture window.
+        static float Area(UEVector[] p, UEVector n)
+        {
+            float s = 0f;
+            for (int i = 1; i + 1 < p.Length; i++)
+            {
+                float ax = p[i].x - p[0].x, ay = p[i].y - p[0].y, az = p[i].z - p[0].z, bx = p[i + 1].x - p[0].x, by = p[i + 1].y - p[0].y, bz = p[i + 1].z - p[0].z;
+                s += (ay * bz - az * by) * n.x + (az * bx - ax * bz) * n.y + (ax * by - ay * bx) * n.z;
+            }
+            return s;
+        }
+        static float Area(float[] u, float[] v)
+        {
+            float s = 0f;
+            for (int i = 1; i + 1 < u.Length; i++) s += (u[i] - u[0]) * (v[i + 1] - v[0]) - (v[i] - v[0]) * (u[i + 1] - u[0]);
+            return s;
+        }
+        // Corners that do not correspond (another polygon edge cut the piece): the blend is smaller than both ticks' pieces.
+        static bool Folds(float prev, float cur, float blend)
+            => prev * cur <= 0f || blend / cur < 0.9f * MathF.Min(1f, prev / cur) || blend / cur > 1.1f * MathF.Max(1f, prev / cur);
         static UEVector Centre(in DecalInstance d)
             => new(d.Base.x + (d.V0.x + d.V2.x) * 0.5f, d.Base.y + (d.V0.y + d.V2.y) * 0.5f, d.Base.z + (d.V0.z + d.V2.z) * 0.5f);
 

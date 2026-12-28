@@ -120,6 +120,64 @@ namespace HP1.UEScript
             return style != 3 && opacity >= 1f ? 1 : 2;
         }
 
+        // NOT ORIGINAL (author 2026-12-27), HP1 and HP2. Within pass 2 the original's order between classes is their heap address,
+        // which depends on the levels visited before: live, Adv12Chamber booted directly draws WaterDripCOS after the faded
+        // TomRiddle (drips over him), reached from Adv11bSecrets before him (he covers them). A faded mesh writes no depth, so
+        // that order is what the player sees. The published order (WorldFrame.DrawOrder) of pass 2 is therefore far to near by
+        // the actors' depth whenever the frame has a faded mesh. An actor's attached effect (Owner is the faded mesh) stays
+        // with it, drawn before it as in both live runs. The calls above it (emitter Update, GetFrame) keep the class order.
+        // seq: the drawn ids, by: the actor of each. Skipped on the capture's live keys (the frame judge's order).
+        public static void FadedActorOrder(List<int> seq, List<UEObject> by, UESceneNode f)
+        {
+            if (LiveKeyFile is not null) return;
+            static bool Faded(UEObject a) => a.GetI(PK.DrawType) == 2 && a.GetI(PK.Style) != 3 && Pass(a) == 2;
+            int first = 0;
+            while (first < by.Count && Pass(by[first]) == 1) first++;
+            bool any = false;
+            for (int i = first; i < by.Count && !any; i++) any = Faded(by[i]);
+            if (!any) return;
+            var late = new (int Id, float Depth, int Root, bool Effect, int Index)[by.Count - first];
+            for (int i = 0; i < late.Length; i++)
+            {
+                UEObject a = by[first + i], root = a;
+                if (a.GetI(PK.DrawType) == 8 && a.GetProp(PK.Owner) is UEObject owner && by.IndexOf(owner, first) >= 0 && Faded(owner)) root = owner;
+                var d = root.GetV(PK.Location) - f.Coords.Origin; var z = f.Coords.Z;
+                late[i] = (seq[first + i], d.x * z.x + d.y * z.y + d.z * z.z, by.IndexOf(root, first), !ReferenceEquals(root, a), i);
+            }
+            Array.Sort(late, (x, y) =>
+            {
+                int c = y.Depth.CompareTo(x.Depth);
+                if (c != 0) return c;
+                c = x.Root.CompareTo(y.Root);
+                if (c != 0) return c;
+                if (x.Effect != y.Effect) return x.Effect ? -1 : 1;
+                return x.Index.CompareTo(y.Index);
+            });
+            for (int i = 0; i < late.Length; i++) seq[first + i] = late[i].Id;
+        }
+
+        // NOT ORIGINAL (author 2026-12-27): the same for pass 1. A mesh with a translucent or modulated part (light rays, webs, glass) or of
+        // Style Modulated is a pass 1 sprite, and that part writes no depth: an opaque actor behind it, drawn later by the class
+        // order, cuts a hole in it. Live, Adv12Chamber draws ChLightRay after Salazar and the basilisk on both routes; the
+        // port's class key drew it before them. The see-through meshes of pass 1 are published after its other actors, far to near.
+        // seeThrough: the drawn ids whose mesh has such a part (UEMeshSource.SeeThrough).
+        public static void SeeThroughOrder(List<int> seq, List<UEObject> by, UESceneNode f, HashSet<int> seeThrough)
+        {
+            if (LiveKeyFile is not null || seeThrough.Count == 0) return;
+            int n = 0;
+            while (n < by.Count && Pass(by[n]) == 1) n++;
+            var last = new List<(int Id, UEObject By, float Depth, int Index)>();
+            int w = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (!seeThrough.Contains(seq[i])) { seq[w] = seq[i]; by[w++] = by[i]; continue; }
+                var d = by[i].GetV(PK.Location) - f.Coords.Origin; var z = f.Coords.Z;
+                last.Add((seq[i], by[i], d.x * z.x + d.y * z.y + d.z * z.z, i));
+            }
+            last.Sort((x, y) => { int c = y.Depth.CompareTo(x.Depth); return c != 0 ? c : x.Index.CompareTo(y.Index); });
+            foreach (var e in last) { seq[w] = e.Id; by[w++] = e.By; }
+        }
+
         // The class key of an actor (see header).
         public static int ClassKey(UEObject actor)
         {

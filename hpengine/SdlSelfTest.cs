@@ -743,7 +743,10 @@ namespace HPEngine
         // Sky zone SK (covering the sky camera view, X = 400) and sky window W (RQ, X = 100) over wall WL (bottom strip
         // RWall, X = 100). The sky is a child frame of the visible window (Render.dll.c:5994), so the window shows SK,
         // the wall shows the wall, and where there is no world (a gap between polygons) the frame clear (0,0,0), not sky.
+        // Tree TR (X = 300) stands BEHIND the window's polygon: the sky leaves no depth (ClearZ after the sky frame), so it is drawn.
         static readonly float[] RSky = { -1f, 1f, -1f, 1f }, RWall = { -0.9f, 0.9f, -0.9f, -0.5f };
+        static readonly float[] RTree = { RQ[0] + (RQ[1] - RQ[0]) * 0.3f, RQ[0] + (RQ[1] - RQ[0]) * 0.7f, RQ[2] + (RQ[3] - RQ[2]) * 0.3f, RQ[2] + (RQ[3] - RQ[2]) * 0.7f };
+        static readonly byte[] TR = { 20, 120, 40, 255 };
         static readonly byte[] SK = { 170, 200, 230, 255 }, WL = { 60, 40, 20, 255 };
 
         static int SceneSky(string png)
@@ -752,22 +755,24 @@ namespace HPEngine
             s.World(new Batch { Blend = Blend.Opaque, NoSmooth = true, Unlit = true }, 0, RSky, 400, 1, 0, 0, 0, 0, new[] { (1, 1, Fill(1, 1, SK)) });
             s.World(new Batch { Blend = Blend.Opaque, NoSmooth = true, Unlit = true, Backdrop = true }, 0, RQ, 100, 1, 0, 0, 0, 0, new[] { (1, 1, Fill(1, 1, G)) });
             s.World(new Batch { Blend = Blend.Opaque, NoSmooth = true, Unlit = true }, 0, RWall, 100, 1, 0, 0, 0, 0, new[] { (1, 1, Fill(1, 1, WL)) });
+            s.World(new Batch { Blend = Blend.Opaque, NoSmooth = true, Unlit = true }, 0, RTree, 300, 1, 0, 0, 0, 0, new[] { (1, 1, Fill(1, 1, TR)) });
             Renderer r = s.Load(Atlas(LA, LB, LRest), Atlas(new byte[] { 0, 0, 0, 0 }, new byte[] { 0, 0, 0, 0 }, new byte[] { 0, 0, 0, 0 }), null);
             if (r is null) { Console.Error.WriteLine("GPU: " + SDL_GetError()); return 2; }
             // The sky frame is a scene input (in game, Core occlusion): the sky camera equals the camera, M = I. Core's drawn
-            // sets: the master frame draws the wall (2) and shows the sky through window 1; the sky frame draws SK (0).
+            // sets: the master frame draws the wall (2) and the tree (3) and shows the sky through window 1; the sky frame draws SK (0).
             r.SetViews(new[] { new ViewFrame(-1, ViewFrame.KindSky, 1, Affine.Identity, default, 0f, false, new[] { new ViewSource(0, 0, 0) }, default) }, _ => -1);
-            r.SetDrawn(new[] { new DrawnWorld(new[] { 2 }, Array.Empty<ViewSource>(), new[] { 1 }), new DrawnWorld(new[] { 0 }, Array.Empty<ViewSource>(), Array.Empty<int>()) }, null);
+            r.SetDrawn(new[] { new DrawnWorld(new[] { 2, 3 }, Array.Empty<ViewSource>(), new[] { 1 }), new DrawnWorld(new[] { 0 }, Array.Empty<ViewSource>(), Array.Empty<int>()) }, null);
             r.RenderOffscreen(new Camera { Fov = 90f }, out byte[] rgba);
             Png.Write(png, r.Width, r.Height, rgba);
             int rc = Compare("sky", r, 1, rgba, (int panel, float sx, float sy, out string region) =>
                 {
+                    if (In(RTree, sx, sy)) { region = "tree-behind-window"; return Rgb(TR); }
                     if (In(RQ, sx, sy)) { region = "sky-window"; return Rgb(SK); }
                     if (In(RWall, sx, sy)) { region = "wall"; return Rgb(WL); }
                     region = "clear"; return new[] { 0, 0, 0 };
                 },
-                (panel, sx, sy) => NearRect(RQ, false, sx, sy) || NearRect(RWall, false, sx, sy),
-                new[] { "sky-window", "wall", "clear" }, _ => false, png, null);
+                (panel, sx, sy) => NearRect(RQ, false, sx, sy) || NearRect(RWall, false, sx, sy) || NearRect(RTree, false, sx, sy),
+                new[] { "tree-behind-window", "sky-window", "wall", "clear" }, _ => false, png, null);
             // Without a sky pass the window comparison proves nothing.
             if (!r.SkyDrawn) { Console.WriteLine("selftest-gpu REFUSED: sky: the sky pass did not execute"); return 3; }
             return rc;

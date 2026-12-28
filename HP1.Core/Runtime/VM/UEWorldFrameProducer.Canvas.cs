@@ -407,6 +407,8 @@ namespace HP1.UEScript
             // from the top-left corner, and Root.GUIScale is fixed when the root is made (RealWidth / 640, the full canvas
             // width). For this console call only: the 4:3 region and Root.GUIScale = region width / 640, as a 4:3 screen
             // of that height has; both restored after it.
+            // Its last rows hold stray red and blue texels (LoadingBackground.p4, p5); on this path they are clipped off (author 2026-12-28).
+            const int LoadingPictureEdge = 4;   // of the 480 GUI rows
             int savedRegion = _consoleRegionX; UEObject loadRoot = null, loadClip = null; object savedGuiScale = null;
             (object X, object Y, object W, object H) savedClip = default;
             // In the original the picture covers the whole screen, so on the LEVACT_Loading frame nothing drawn before the
@@ -429,7 +431,7 @@ namespace HP1.UEScript
                     if (root.GetProp("ClippingRegion") is UEObject cr)
                     {
                         loadClip = cr; savedClip = (cr.GetProp("X"), cr.GetProp("Y"), cr.GetProp("W"), cr.GetProp("H"));
-                        cr.Props.Put("X", 0); cr.Props.Put("Y", 0); cr.Props.Put("W", 640); cr.Props.Put("H", (int)MathF.Ceiling(_viewportY / sc));
+                        cr.Props.Put("X", 0); cr.Props.Put("Y", 0); cr.Props.Put("W", 640); cr.Props.Put("H", (int)MathF.Ceiling(_viewportY / sc) - LoadingPictureEdge);
                     }
                 }
             }

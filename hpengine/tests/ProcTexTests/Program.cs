@@ -350,7 +350,6 @@ static class Program
 
     static byte[] FirePalette()
     {
-        // max(r,g,b) in different channels: alpha = r / g / b depending on the index
         var p = new byte[768];
         for (int i = 0; i < 256; i++)
         {
@@ -385,7 +384,7 @@ static class Program
         for (int i = 0; i < mip.Length; i++)
         {
             byte r = pal[mip[i] * 3], g = pal[mip[i] * 3 + 1], b = pal[mip[i] * 3 + 2];
-            byte a = r > g ? (r > b ? r : b) : (g > b ? g : b);
+            byte a = (byte)(mip[i] == 0 ? 0 : 255);
             if (rgba[i * 4] != r || rgba[i * 4 + 1] != g || rgba[i * 4 + 2] != b || rgba[i * 4 + 3] != a) return false;
         }
         return true;
@@ -415,10 +414,22 @@ static class Program
         }
         Check("fire-rgba-per-tick", ok && e.Ticks == 20, $"ticks={e?.Ticks}");
         Check("fire-ring-shared-order", ringA.Index == ringB.Index && ringA.Ring.AsSpan().SequenceEqual(ringB.Ring));
-        // the alpha rule is distinguishable from "alpha = R": the palette has indices with max in G and B
-        var pal = rec.Palette; bool alphaNotR = false;
-        foreach (byte m in refSim.Mip0) if (Math.Max(pal[m * 3], Math.Max(pal[m * 3 + 1], pal[m * 3 + 2])) != pal[m * 3]) { alphaNotR = true; break; }
-        Check("fire-alpha-rule-distinguishable", alphaNotR);
+        // Masked draw (D3DDrv, the live original's RiddleInk texels): index 0 is (0,0,0,0) although its colour is bright, a dark
+        // index is opaque. A cold fire (heat 100) keeps index 0; asked for before the steps, so its refresh is covered.
+        var cold = FireRec("Pkg.Grp.Ink", heat: 100);
+        var pm = new ProcTextures(new[] { cold }, null, Ring());
+        var c = pm.Fire("Pkg.Grp.Ink", 1, 1 / 60.0);
+        _ = c.MaskedRgba;
+        for (int k = 2; k <= 20; k++) { pm.MarkFireUsed("Pkg.Grp.Ink", k); pm.TickAll(k, k / 60.0); }
+        byte[] mip = c.Fire.Mip0; int zero = 0, lit = 0; bool maskedOk = true;
+        for (int i = 0; i < mip.Length; i++)
+        {
+            if (mip[i] == 0) zero++; else lit++;
+            for (int ch = 0; ch < 4; ch++)
+                maskedOk &= c.MaskedRgba[i * 4 + ch] == (mip[i] == 0 ? 0 : ch == 3 ? 255 : cold.Palette[mip[i] * 3 + ch]);
+        }
+        Check("fire-masked-both-kinds", zero > 0 && lit > 0, $"zero={zero} lit={lit}");
+        Check("fire-masked-texels", maskedOk);
     }
 
     static void FireCadence()

@@ -190,6 +190,21 @@ namespace HP1.UEScript
             }
         }
 
+        // A mesh material is translucent (0x4) or modulated (0x40): that part of the mesh writes no depth (D3DDrv SetBlending).
+        readonly Dictionary<string, bool> _seeThrough = new(StringComparer.OrdinalIgnoreCase);
+        public bool SeeThrough(string path)
+        {
+            if (path is null) return false;
+            lock (_gate)
+            {
+                if (_seeThrough.TryGetValue(path, out bool see)) return see;
+                string cls = Find(path)?.Class;
+                int[] flags = string.Equals(cls, "SkeletalMesh", StringComparison.OrdinalIgnoreCase) ? Skeletal(path)?.materialFlags
+                    : string.Equals(cls, "LodMesh", StringComparison.OrdinalIgnoreCase) ? Vertex(path)?.materialFlags : null;
+                return _seeThrough[path] = flags is not null && Array.Exists(flags, m => (m & 0x44) != 0);
+            }
+        }
+
         // Mesh Textures[] table (UMesh::GetTexture by material TextureIndex), full paths;
         // an empty string is a hole in the table (data, not an omission).
         public string[] SlotTextures(string path)

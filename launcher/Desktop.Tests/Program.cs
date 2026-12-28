@@ -122,7 +122,7 @@ static partial class T
         }
         // The checks below run the preview build's HP2 tab; Hp2Off checks the release switch off.
         bool releaseDefault = Hp2Release.Available; Hp2Release.Available = true;
-        DataLocationCases(); DataReviewCases(); DataDebtCases(); Protocol(); Ini(); Dirs(); Releases(); Removal(); Smoke(); DataWindowCases(); DataDebtWindowCases(); Hp2Off(releaseDefault); Notice(); Errors(); ModProblems(); ModConflicts(); StartMaps(); OwnGame(); PadResetRule(); PadCases(); ScopeCases(); SelfUpdateCases(); SteamCases(); TitleCases(); Languages(); LanguagesFolder(); Hp2Tab(); Hp2Install(); ErrorBannerWindow(); ModAdd(); Hp2Mods(); Hp3Tab(); Hp3Install(); InstallDirCases(); Hp3Teaser(); ReadOnlyInstall(); DiscLanguages(); Redesign();
+        DataLocationCases(); DataReviewCases(); DataDebtCases(); Protocol(); Ini(); Dirs(); Releases(); Removal(); Smoke(); DataWindowCases(); DataDebtWindowCases(); Hp2Off(releaseDefault); Notice(); Errors(); ModProblems(); ModConflicts(); StartMaps(); OwnGame(); PadResetRule(); PadCases(); ScopeCases(); SelfUpdateCases(); SingleInstanceCases(); SteamCases(); TitleCases(); Languages(); LanguagesFolder(); Hp2Tab(); Hp2Install(); ErrorBannerWindow(); ModAdd(); Hp2Mods(); Hp3Tab(); Hp3Install(); InstallDirCases(); Hp3Teaser(); ReadOnlyInstall(); DiscLanguages(); Redesign();
         Console.WriteLine("branches: " + string.Join(" ", fired.OrderBy(x => x)));
         if (fails > 0) return 1;
         foreach (var b in new[] { "language:overlay", "language:window", "language:missing", "language:stale", "language:default", "language:readonly", "language:edition" })

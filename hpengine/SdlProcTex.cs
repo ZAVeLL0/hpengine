@@ -19,7 +19,7 @@ namespace HPEngine
         public Dictionary<string, HP1.UEScript.UEProceduralTextureData.Ice> IceDefs;
         readonly Dictionary<nint, (HP1.UEScript.IceTexture ice, byte[] pal, byte[] rgba)> _ice = new();
         int _procFrame; double _procNow;
-        readonly Dictionary<nint, (ProcTextures.Entry e, bool fire, int uploaded)> _proc = new();
+        readonly Dictionary<nint, (ProcTextures.Entry e, bool fire, int uploaded, bool masked)> _proc = new();
 
         // LoadProc would make a procedural texture for the path (the same tests, nothing made).
         bool IsProc(string path)
@@ -27,7 +27,7 @@ namespace HPEngine
                && ((IceDefs != null && IceDefs.TryGetValue(path, out var idef) && idef.SourceP8 != null && (idef.GlassP8 != null || idef.LocalSource))
                    || (Proc != null && (Proc.IsWetCarrier(path) || Proc.IsFire(path))));
 
-        SDL_GPUTexture* LoadProc(string path)
+        SDL_GPUTexture* LoadProc(string path, bool masked)
         {
             if (string.IsNullOrEmpty(path)) return null;
             // LocalSource (UIceTexture::PostLoad +0x114, check A6): stretched source or no usable glass: the original
@@ -53,8 +53,8 @@ namespace HPEngine
             else if (Proc.IsFire(path)) { e = Proc.Fire(path, _procFrame, _procNow); fire = true; }
             if (e == null) return null;
             var tex = Tex(SDL_GPUTextureFormat.SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, e.Width, e.Height, 1, SDL_GPUTextureUsageFlags.SDL_GPU_TEXTUREUSAGE_SAMPLER);
-            UploadLevels(tex, new[] { (e.Width, e.Height, e.Rgba) });
-            _proc[(nint)tex] = (e, fire, e.Version);
+            UploadLevels(tex, new[] { (e.Width, e.Height, masked ? e.MaskedRgba : e.Rgba) });
+            _proc[(nint)tex] = (e, fire, e.Version, masked);
             return tex;
         }
 
@@ -65,7 +65,7 @@ namespace HPEngine
         }
 
         readonly HashSet<nint> _iceDrawn = new();
-        readonly List<KeyValuePair<nint, (ProcTextures.Entry e, bool fire, int uploaded)>> _procList = new();
+        readonly List<KeyValuePair<nint, (ProcTextures.Entry e, bool fire, int uploaded, bool masked)>> _procList = new();
         // nowSeconds: viewport wall clock (UViewport::Lock -> appSeconds); frame: render frame number.
         public void TickProc(int frame, double nowSeconds)
         {
@@ -92,10 +92,10 @@ namespace HPEngine
             foreach (var kv in _proc) _procList.Add(kv);   // a copy: the loop writes _proc
             foreach (var kv in _procList)
             {
-                var (e, fire, up) = kv.Value;
+                var (e, fire, up, masked) = kv.Value;
                 if (e.Version == up) continue;
-                UploadLevels((SDL_GPUTexture*)kv.Key, new[] { (e.Width, e.Height, e.Rgba) }, perFrame: true);
-                _proc[kv.Key] = (e, fire, e.Version);
+                UploadLevels((SDL_GPUTexture*)kv.Key, new[] { (e.Width, e.Height, masked ? e.MaskedRgba : e.Rgba) }, perFrame: true);
+                _proc[kv.Key] = (e, fire, e.Version, masked);
             }
         }
     }

@@ -346,8 +346,12 @@ namespace HPEngine
         // Batch b with its cut polygons replaced by their pieces; null when none of its polygons is cut.
         CutLayout Layout(int b, Dictionary<(int MoverId, int Poly), List<UEVector[]>> pieces)
         {
+            // Most batches have no cut polygon: found out first, before anything is built (it was built and dropped on every tick a mover moved).
+            bool cut = false;
+            foreach (var (n, _) in _nodeTris[b])
+                if (pieces.ContainsKey((Geo.Movers[Geo.MoverOfNode[n]].Actor.ObjectId, Geo.PolyOfSurf[Geo.Geometry.Nodes[n].Surf]))) { cut = true; break; }
+            if (!cut) return null;
             var tm = new List<Vertex>(); var lo = new List<UEVector>(); var mv = new List<int>(); var ix = new List<uint>(); var tk = new List<long>();
-            bool any = false;
             foreach (var (n, tri) in _nodeTris[b])
             {
                 int mi = Geo.MoverOfNode[n];
@@ -363,7 +367,6 @@ namespace HPEngine
                     for (int k = 0; k < tri.Length / 3; k++) tk.Add(key);
                     continue;
                 }
-                any = true;
                 // Reference triangle: the polygon's largest triangle. Every vertex
                 // attribute is affine on the plane (texture/lightmap/fog UV along the surface axes, constant light), so
                 // barycentric weights over it give a piece vertex what WorldMesh.Build gives a polygon vertex.
@@ -387,7 +390,7 @@ namespace HPEngine
                     for (int k = 1; k + 1 < piece.Length; k++) { ix.Add(first); ix.Add(first + (uint)k); ix.Add(first + (uint)k + 1); tk.Add(key); }
                 }
             }
-            return any ? new CutLayout { Tmpl = tm.ToArray(), Local = lo.ToArray(), Mover = mv.ToArray(), Idx = ix.ToArray(), TriKey = tk.ToArray() } : null;
+            return new CutLayout { Tmpl = tm.ToArray(), Local = lo.ToArray(), Mover = mv.ToArray(), Idx = ix.ToArray(), TriKey = tk.ToArray() };
         }
 
         static bool SameLayout(CutLayout a, CutLayout b)

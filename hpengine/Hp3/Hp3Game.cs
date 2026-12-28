@@ -378,7 +378,8 @@ namespace HPEngine.Hp3
             };
             var pace = new Hp3Pacer(PaceHz(), MinTickSeconds, perTickWork: interp is not null, paceMode);
             if (!hidden || pace.Hz > 0) Console.WriteLine($"[HP3] frame pacing: {pace}");
-            if (pace.Hz > 0) dev.Presents.Asked = pace.Hz;
+            void AskRate() { dev.Presents.Asked = pace.Hz; dev.Presents.RateKnown = gsHz > 0 && pace.Hz == gsHz; }
+            if (pace.Hz > 0) AskRate();
             HPEngine.WindowsTimer.Log("[HP3]");
             HPEngine.SystemLoad.Start();
             // HP3_FRAME_LOG=1 (a measurement aid): one line per presented frame - its tick's wall start, DeltaTime and Core ms, the
@@ -388,7 +389,8 @@ namespace HPEngine.Hp3
             // HP3_FRAME_LOG: the presented display frame's refresh time and alpha ([HP3disp]); the pending frame's tick start and
             // DeltaTime (the game time it shows: start - (1 - alpha) * dt)
             double dispW = 0, dispA = 1, pendingStart = 0, pendingDt = 0; bool dispSeq = false;
-            double seqStart = 0, seqDt = 0, nextW = double.NaN; bool seqTimed = false;
+            var display = new HPEngine.DisplayClock();
+            double seqStart = 0, seqDt = 0; bool seqTimed = false;
             double fpsT0 = 0, fpsCore = 0, fpsExec = 0, fpsPresent = 0;
             int fpsTicks0 = 0, fpsFrames0 = 0;
             double next = 0;
@@ -547,7 +549,7 @@ namespace HPEngine.Hp3
             UE2FinishedFrame seq = null; int seqTick = 0, seqSlots = 0, seqShown = -1; double seqT0 = 0, seqPeriod = 0;
             // the shown frame's tick start and DeltaTime (frame log); seqTimed: seq belongs to the timed display below
             // The timed display (pacer Free: no tick grid) is a buffer of tick frames: at each refresh W of its own clock
-            // (nextW, 1 / Hz apart) it shows game time G = W - lag - seq (the frame interpolated toward: tick start seqStart,
+            // (DisplayClock, 1 / Hz apart) it shows game time G = W - lag - seq (the frame interpolated toward: tick start seqStart,
             // DeltaTime seqDt) at alpha (G - (seqStart - seqDt)) / seqDt, clamped to [0, 1] - and takes the queued next frame
             // when G reaches seqStart, so the game time shown advances with the display whatever the tick times. lag (the
             // presentation delay of all three games, HPEngine.PresentDelay; DECISIONS 2026-12-23 "A frame never waits for a tick") follows the
@@ -574,11 +576,11 @@ namespace HPEngine.Hp3
             {
                 if (!seqTimed) FinishSeq();
                 seqTimed = true;
-                if (seq is not null && dt > 0 && !double.IsNaN(nextW))
+                if (seq is not null && dt > 0 && !double.IsNaN(display.Next))
                 {
                     // in time when it is here at the first refresh showing past its previous tick's start: the refresh at or after
                     // its arrival, one refresh back, is at most lag after that start
-                    double r = 1 / pace.Hz, at = nextW + Math.Ceiling((now - nextW) / r) * r;
+                    double r = 1 / pace.Hz, at = display.Next + Math.Ceiling((now - display.Next) / r) * r;
                     lag.Need(at - r - (start - dt));
                 }
                 if (queued.Count >= QueueMax) { while (queued.Count > 0) TakeQueued(); lag.Value = double.NaN; shownGame = double.NaN; }   // far behind (a lag grown on a hitch): the newest, then the lag again from it
@@ -605,10 +607,8 @@ namespace HPEngine.Hp3
                 if (seqTimed)
                 {
                     double r = 1 / pace.Hz;
-                    if (double.IsNaN(nextW)) nextW = now;
-                    if (now < nextW) return;
-                    double w = nextW + Math.Floor((now - nextW) / r) * r;   // the latest refresh (a late loop skips to it)
-                    nextW = w + r;
+                    if (!display.Due(now)) return;
+                    double w = display.Take(now, r);
                     if (double.IsNaN(lag.Value)) lag.Value = w - seqStart;
                     lag.Step();
                     double g = w - lag.Value;
@@ -624,9 +624,10 @@ namespace HPEngine.Hp3
                         HPEngine.PlayBudget.Shown(underMs, double.IsNaN(shownGame) ? -1 : Math.Abs((game - shownGame) - (w - shownW)) * 1000, lag.Value * 1000);
                         shownGame = game; shownW = w;
                     }
-                    if (a >= 1) { seqOwnShown = true; dispA = 1; Show(seq, seqTick); return; }
-                    dispA = a;
-                    Show(seq, seqTick, between: true, interp.Build(seq, (float)a));
+                    if (a >= 1) { seqOwnShown = true; dispA = 1; Show(seq, seqTick); }
+                    else { dispA = a; Show(seq, seqTick, between: true, interp.Build(seq, (float)a)); }
+                    // THE FULL QUEUE (PresentClock.TakeFull), as HP1/HP2: one refresh is left out, the lag takes it (Shown.Skipped)
+                    if (dev.Presents.TakeFull()) { display.LeaveOut(r); lag.Value += r; }
                     return;
                 }
                 int j = Math.Min(seqSlots - 1, (int)Math.Floor((now - seqT0) * seqSlots / seqPeriod));
@@ -654,7 +655,7 @@ namespace HPEngine.Hp3
                 if (f.ShotFile is not null || checks.Shots.Any(x => x.Tick == seqTick) || checks.PresentShots.Any(x => x.Tick == seqTick)) Show(f, seqTick);
             }
             // the next display frame's time (+infinity: none waits)
-            double SlotDue() => seq is null ? double.PositiveInfinity : seqTimed ? (double.IsNaN(nextW) ? 0 : nextW) : seqT0 + (seqShown + 1) * seqPeriod / seqSlots;
+            double SlotDue() => seq is null ? double.PositiveInfinity : seqTimed ? (double.IsNaN(display.Next) ? 0 : display.Next) : seqT0 + (seqShown + 1) * seqPeriod / seqSlots;
             int FixedSlots() => pace.Hz > 0 ? Math.Max(1, (int)Math.Round(step * pace.Hz)) : 1;
             // NOT ORIGINAL, render scheduling only (UE2FrameRecycle): the lowest sequence number of a finished frame the window still
             // holds - the pending one, the timed display's queue, the one shown between ticks, the interpolation history, the device's
@@ -891,7 +892,7 @@ namespace HPEngine.Hp3
                     int nf = frames - fpsFrames0, nt = ticks - fpsTicks0;
                     Console.WriteLine($"[HP3] rate {game.Map.Name}: {nf / (fpsT - fpsT0):F1} frames/s, {nt / (fpsT - fpsT0):F1} ticks/s; per tick Core {fpsCore / Math.Max(1, nt):F1} ms;"
                         + $" per frame executor {fpsExec / Math.Max(1, nf):F1} ms, end+present {fpsPresent / Math.Max(1, nf):F1} ms");
-                    if (window != null) pace.SetHz(PaceHz());   // the window moved to another display, a mode change
+                    if (window != null) { pace.SetHz(PaceHz()); if (pace.Hz > 0) AskRate(); }   // the window moved to another display, a mode change
                     fpsT0 = fpsT; fpsTicks0 = ticks; fpsFrames0 = frames; fpsCore = fpsExec = fpsPresent = 0;
                 }
             }
@@ -899,6 +900,7 @@ namespace HPEngine.Hp3
             FinishSeq();
             if (pending is not null) Show(pending, pendingTick);
             dev.Presents.Flush();
+            if (dev.VsyncModel is { } vm) Console.WriteLine($"[PaceModel] run: refreshes without a new frame {vm.Empty}, held presents {vm.Held} (HPENGINE_TEST_VSYNC={HPEngine.VsyncModel.TestHz})");
             HPEngine.PlayBudget.Close("hp3");
             Console.WriteLine(interp is null ? "[HP3] display interpolation: off ([HPEngine] SmoothMotion=False)"
                 : $"[HP3] display interpolation: on; {betweenFrames} display frames between ticks ({interp.InterpFrames} interpolated), {interp.Lerped} transforms interpolated, {interp.Cuts} cut, {interp.Unmatched} without a previous tick; {interp.RunSummary()}");

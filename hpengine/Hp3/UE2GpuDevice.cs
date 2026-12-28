@@ -1456,14 +1456,23 @@ namespace HPEngine.Hp3
         // acquire holds the thread that long, as the author's Steam Deck did for minutes (2026-12-22: end+present 5 ms a
         // frame instead of 1.2). It shows what the loop does while it is held, nothing about a display.
         static readonly double TestAcquireMs = double.TryParse(Environment.GetEnvironmentVariable("HPENGINE_TEST_ACQUIRE_MS"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) && v > 0 ? v : 0;
+        // HPENGINE_TEST_VSYNC / HPENGINE_TEST_VSYNC_MISS (test hooks for hidden runs, inert unset): the modelled display of HP1/HP2's loop
+        public readonly HPEngine.VsyncModel VsyncModel = HPEngine.VsyncModel.TestHz > 0 ? new(HPEngine.VsyncModel.TestHz) { Miss = HPEngine.VsyncModel.TestMiss } : null;
         void Blit(SDL_GPUCommandBuffer* cmd)
         {
             SDL_GPUTexture* sc; uint sw, sh;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             double At(long t) => t / (double)System.Diagnostics.Stopwatch.Frequency;
-            Presents.Logging = _window != null || TestAcquireMs > 0;
+            Presents.Logging = _window != null || TestAcquireMs > 0 || VsyncModel is not null;
             if (_window == null)
             {
+                if (VsyncModel is not null)
+                {
+                    double v0 = At(t0), vw = VsyncModel.Present(v0);
+                    if (vw > 0) SDL_DelayPrecise((ulong)(vw * 1e9));
+                    Presents.Acquired(v0, v0 + vw);
+                    return;
+                }
                 if (TestAcquireMs <= 0) return;
                 while (System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds < TestAcquireMs)
                     if (TestAcquireMs - System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds > 2) System.Threading.Thread.Sleep(1); else System.Threading.Thread.SpinWait(200);

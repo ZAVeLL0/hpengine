@@ -1118,6 +1118,9 @@ static class Program
             if (!text) manifest.RemoveAll(x => x.Path.Equals(stem + "." + rest[1..], StringComparison.OrdinalIgnoreCase));
             string path = stem + "." + lang + rest;
             if (text && !present(path)) continue;
+            // The release has that language's file itself (every HP2 release ships MenuArt of all languages): its own entry,
+            // with its hash, stays; a second one of the same path stopped the copy (issue #44: Language=che on the RU EA files).
+            if (manifest.Any(x => x.Path.Equals(path, StringComparison.OrdinalIgnoreCase))) continue;
             manifest.Add(new Entry("", 0, path));
             done.Add(path);
         }

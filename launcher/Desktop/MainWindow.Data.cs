@@ -36,6 +36,7 @@ public sealed partial class MainWindow
     // chooser answered without a window (null: the real ones); the restart after a change (the real one starts the Launcher again).
     public bool DataOpen => _dataOpen;
     public bool DataMoving => _moveCancel != null;
+    public bool Busy => _running || _playing || _updating || Moving;   // SingleInstance: a later Launcher does not replace this one
     bool Moving => _moveCancel != null;   // the page stays until the move ends: no tab, Settings or Back; closing the window cancels it first
     bool _closeAfterMove;
     public Func<string, string, string[], int> DataAsk;
@@ -46,6 +47,7 @@ public sealed partial class MainWindow
     {
         Restart ??= () =>
         {
+            SingleInstance.Current?.Dispose();
             try { Process.Start(new ProcessStartInfo(Environment.ProcessPath) { UseShellExecute = false, WorkingDirectory = _appDir }); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { /* the player starts it again */ }
             Close();
@@ -231,6 +233,7 @@ public sealed class DataProblemWindow : Window
         Button B(string en, Action run) { var b = new Button { Content = Tr.T(en), MinHeight = 40, MinWidth = 96 }; b.Click += (_, _) => run(); return b; }
         void Again()
         {
+            SingleInstance.Current?.Dispose();
             try { Process.Start(new ProcessStartInfo(Environment.ProcessPath) { UseShellExecute = false, WorkingDirectory = launcherDir }); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { }
             Close();

@@ -479,6 +479,12 @@ static class Program
         Check("opacity-vertex-alpha", ActorOpacity.VertexAlpha(1f) == 1f && ActorOpacity.VertexAlpha(0.3f) == 0.3f
             && ActorOpacity.VertexAlpha(1.5f) == 1f && ActorOpacity.VertexAlpha(0f) == 0f,
             $"{ActorOpacity.VertexAlpha(1f)} {ActorOpacity.VertexAlpha(0.3f)} {ActorOpacity.VertexAlpha(1.5f)}");
+        // Zero alpha (unlit or environment-mapped): the live calls of FirTreeThick0 and VenomousTent (masked slots, aref127 af5) leave no pixel;
+        // the opaque slot of the same mesh (at0) is drawn.
+        bool No(int style, int flags, float op, bool zero) => ActorOpacity.NoPixels(ActorOpacity.Resolve(style, flags, op), zero);
+        Check("zero-alpha-no-pixels", No(2, 0, 1f, true) && No(1, 2, 1f, true) && No(1, 0, 0.5f, true) && No(4, 2, 1f, true)
+            && !No(1, 0, 1f, true) && !No(3, 0, 1f, true) && !No(3, 2, 1f, true) && !No(4, 0, 1f, true) && !No(2, 0, 1f, false) && !No(1, 0, 0.5f, false),
+            "masked, masked slot, faded, masked modulated -> none; opaque, translucent, modulated, lit -> drawn");
     }
 
     static void OpacityPaletteTest()
