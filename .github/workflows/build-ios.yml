@@ -20,13 +20,10 @@ jobs:
       - name: Select Xcode 27.2
         shell: bash
         run: |
-          echo "Installed Xcode versions:"
-
           for app in /Applications/Xcode*.app; do
             if output=$(DEVELOPER_DIR="$app/Contents/Developer" xcodebuild -version 2>&1); then
               echo "$app"
               echo "$output"
-
               version="${output%%$'\n'*}"
 
               if [[ "$version" == "Xcode 27.2" ]]; then
@@ -96,7 +93,7 @@ jobs:
             -p:SdlIosFramework="$SDL" \
             -p:EnableCodeSigning=false
 
-      - name: Package IPA
+      - name: Package IPA and enable Files access
         shell: bash
         run: |
           APP=$(find hpengine/bin .artifacts -type d \
@@ -104,8 +101,34 @@ jobs:
             -name "*.app" -print -quit)
 
           test -n "$APP"
+
           mkdir -p Payload
           cp -R "$APP" Payload/
+
+          PLIST="Payload/$(basename "$APP")/Info.plist"
+
+          python3 - "$PLIST" <<'PY'
+          import plistlib
+          import sys
+
+          path = sys.argv[1]
+
+          with open(path, "rb") as f:
+              data = plistlib.load(f)
+
+          data["UIFileSharingEnabled"] = True
+          data["LSSupportsOpeningDocumentsInPlace"] = True
+          data["CFBundleDisplayName"] = "HPEngine"
+
+          with open(path, "wb") as f:
+              plistlib.dump(data, f)
+
+          print("Files access enabled successfully")
+          PY
+
+          plutil -lint "$PLIST"
+          plutil -p "$PLIST"
+
           zip -qry HPEngine-iOS.ipa Payload
 
       - name: Upload IPA
