@@ -1,3 +1,4 @@
+
 name: Build HPEngine iOS IPA
 
 on:
@@ -5,85 +6,54 @@ on:
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: macos-latest
+    timeout-minutes: 90
+
+    env:
+      ServerGarbageCollection: ""
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
-      - name: Patch garbage collection
+      - name: Select Xcode 27.2
         shell: bash
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          import subprocess
+          echo "Installed Xcode versions:"
+          ls -d /Applications/Xcode*.app
 
-          for f in subprocess.check_output(
-              ["git", "ls-files"], text=True
-          ).splitlines():
-              p = Path(f)
-              if p.suffix in (".csproj", ".props", ".targets"):
-                  s = p.read_text()
-                  n = re.sub(
-                      r'<ServerGarbageCollection\b[^>]*(?:/>|>.*?</ServerGarbageCollection>)',
-                      '',
-                      s,
-                      flags=re.S
-                  )
-                  if n != s:
-                      p.write_text(n)
-                      print("Patched:", p)
+          for app in /Applications/Xcode*.app; do
+            version=$(DEVELOPER_DIR="$app/Contents/Developer" xcodebuild -version | head -n 1)
 
-          p = Path("hpengine/ios/build-simulator.sh")
-          s = p.read_text()
-          s = re.sub(
-              r'(-p:ServerGarbageCollection=)(true|false)',
-              r'\1',
-              s,
-              flags=re.I
-          )
-          p.write_text(s)
-          PY
+            echo "$app: $version"
 
-          git grep -n ServerGarbageCollection || true
+            if [[ "$version" == "Xcode 27.2" ]]; then
+              sudo xcode-select -s "$app/Contents/Developer"
+              xcodebuild -version
+              exit 0
+            fi
+          done
 
-      - name: Prepare iOS SDK and SDL
-        env:
-          ServerGarbageCollection: ""
+          echo "::error::Xcode 27.2 is not installed"
+          exit 1
+
+      - name: Show system information
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Build iOS Simulator
         run: |
           HPENGINE_IOS_BOOTSTRAP=1 sh hpengine/ios/build-simulator.sh
 
-      - name: Build for iPhone
-        shell: bash
-        run: |
-          export DOTNET_ROOT="$PWD/.artifacts/ios-simulator/dotnet"
-          export PATH="$DOTNET_ROOT:$PATH"
-
-          SDL=$(find "$PWD" -type d -name SDL3.xcframework -print -quit)
-          test -n "$SDL"
-
-          dotnet build hpengine/HPEngine.csproj \
-            -c Release \
-            -r ios-arm64 \
-            -p:BuildForIos=true \
-            -p:ServerGarbageCollection= \
-            -p:SdlIosFramework="$SDL" \
-            -p:EnableCodeSigning=false
-
-      - name: Package IPA
-        run: |
-          APP=$(find hpengine/bin .artifacts -type d \
-            -path "*/ios-arm64/*" \
-            -name "*.app" -print -quit)
-
-          test -n "$APP"
-          mkdir -p Payload
-          cp -R "$APP" Payload/
-          zip -qry HPEngine-iOS.ipa Payload
-
-      - name: Upload IPA
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: HPEngine-iOS
-          path: HPEngine-iOS.ipa
+          name: HPEngine-iOS-Simulator
+          path: .artifacts/ios-simulator/app/
+          if-no-files-found: error
+          retention-days: 7
