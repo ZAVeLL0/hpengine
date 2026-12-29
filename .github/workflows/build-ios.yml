@@ -11,17 +11,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Disable server garbage collection
+      - name: Patch garbage collection
+        shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
+          import subprocess
 
-          for p in Path(".").rglob("*"):
+          for f in subprocess.check_output(
+              ["git", "ls-files"], text=True
+          ).splitlines():
+              p = Path(f)
               if p.suffix in (".csproj", ".props", ".targets"):
                   s = p.read_text()
                   n = re.sub(
-                      r'<ServerGarbageCollection\b[^>]*>.*?</ServerGarbageCollection>',
+                      r'<ServerGarbageCollection\b[^>]*(?:/>|>.*?</ServerGarbageCollection>)',
                       '',
                       s,
                       flags=re.S
@@ -29,9 +34,23 @@ jobs:
                   if n != s:
                       p.write_text(n)
                       print("Patched:", p)
+
+          p = Path("hpengine/ios/build-simulator.sh")
+          s = p.read_text()
+          s = re.sub(
+              r'(-p:ServerGarbageCollection=)(true|false)',
+              r'\1',
+              s,
+              flags=re.I
+          )
+          p.write_text(s)
           PY
 
+          git grep -n ServerGarbageCollection || true
+
       - name: Prepare iOS SDK and SDL
+        env:
+          ServerGarbageCollection: ""
         run: |
           HPENGINE_IOS_BOOTSTRAP=1 sh hpengine/ios/build-simulator.sh
 
@@ -48,13 +67,13 @@ jobs:
             -c Release \
             -r ios-arm64 \
             -p:BuildForIos=true \
-            -p:ServerGarbageCollection=false \
+            -p:ServerGarbageCollection= \
             -p:SdlIosFramework="$SDL" \
             -p:EnableCodeSigning=false
 
       - name: Package IPA
         run: |
-          APP=$(find hpengine/bin -type d \
+          APP=$(find hpengine/bin .artifacts -type d \
             -path "*/ios-arm64/*" \
             -name "*.app" -print -quit)
 
